@@ -88,12 +88,16 @@ def p9_best(ag):
     return f1, au
 
 
-def p9_clf(ag):
-    s = f"기준선(문자 n-gram) {f3((ag.get('① 이관 필요 판별') or {}).get('F1'))} · {f3((ag.get('② 상급자 연결 예측') or {}).get('AUC'))}"
-    lc = ag.get("①② LoRA 분류기(Qwen3.5-9B, 질의만)")
+def p9_clf(ag, i):
+    base = [(ag.get("① 이관 필요 판별") or {}).get("F1"), (ag.get("② 상급자 연결 예측") or {}).get("AUC")][i]
+    qo = ag.get("(참고) 질의만 입력한 기준선") or {}
+    lc = ag.get("①② LoRA 분류기(Qwen3.5-9B, 질의만)") or {}
+    s = f"기준선(문자 n-gram + 접수 기관) {f3(base)}"
+    if qo:
+        s += f" · 질의만 {f3([qo.get('이관 F1'), qo.get('연결 AUC')][i])}"
     if lc:
-        s += f" / LoRA 분류기(9B) {f3(lc.get('이관 F1(목표 ≥0.70)'))} · {f3(lc.get('연결 AUC(목표 ≥0.75)'))}"
-    return s + " — 질의만 입력(답변을 보면 정답이 샌다)"
+        s += f" · LoRA 분류기(9B, 질의만) {f3([lc.get('이관 F1(목표 ≥0.70)'), lc.get('연결 AUC(목표 ≥0.75)')][i])}"
+    return s + " — 답변은 보지 않는다(D-26)"
 
 
 def p9_loop(ag):
@@ -404,7 +408,8 @@ vllm serve {base} --enable-lora --max-lora-rank 64 --lora-modules conv=./adapter
         ("P7", "진단 일치 ≥5/6", f"{s6.get('match_actual', '—')} (실제 = LODO 앵커 AUC) · 보조: 쌍 판별 하락 기준 {s6.get('match_actual_pairs(보조, D-21)', '—')}", ok(s6.get("pass_actual(>=5/6)"))),
         ("P7", "처음 보는 법령 AUC 하락 <0.10", f3(r.get("P7-6_drop(①−③)")), ok(r.get("P7-6_drop(①−③)") is not None and r["P7-6_drop(①−③)"] < 0.10)),
         ("P7", "성남시 온보딩 완주 + 진단 일치", f"완주 {'예' if sn else '아니오'} · 진단 {((sn or {}).get('⑤ 진단 일치') or {}).get('diagnosis_overall')} vs 실제 {((sn or {}).get('⑤ 진단 일치') or {}).get('actual_by_auc')}", ok(bool(sn) and ((sn or {}).get('⑤ 진단 일치') or {}).get('match'))),
-        ("P9", "이관 F1 ≥0.70 · 연결 AUC ≥0.75", p9_clf(ag), ok(p9_best(ag)[0] >= 0.7 and p9_best(ag)[1] >= 0.75)),
+        ("P9", "이관 필요 판별 F1 ≥0.70", p9_clf(ag, 0), ok(p9_best(ag)[0] >= 0.7)),
+        ("P9", "상급자 연결 예측 AUC ≥0.75", p9_clf(ag, 1), ok(p9_best(ag)[1] >= 0.75)),
         ("P9", "자가 검증 루프로 초안 4차원 평균 +0.5", p9_loop(ag), ok(((ag.get("④ 자가 검증 루프(초안 개선)") or {}).get("전체 문항 — 교사 모델(독립)") or {}).get("gain", 0) >= 0.5)),
     ]
     R = ["# 결과 — 계획서 09절 목표치 대비", "", "> 부정적 결과도 그대로 싣는다. 미달은 실패가 아니라 이 과제의 발견이다. 사람 확인 지점(H1~H7)은 사람 없이 자동 대리로 진행했다(DECISIONS.md D-06~D-08).", "",

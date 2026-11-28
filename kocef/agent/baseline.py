@@ -31,10 +31,16 @@ def main():
     tr = [d for d in dialogs if d["split"] == "train"]
     dv = [d for d in dialogs if d["split"] == "dev"]
     te = [d for d in dialogs if d["split"] == "test"]
+    from scipy.sparse import csr_matrix, hstack
     vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), min_df=2, max_features=200000, sublinear_tf=True)
-    Xtr = vec.fit_transform([query(d) for d in tr])
-    Xdv, Xte = vec.transform([query(d) for d in dv]), vec.transform([query(d) for d in te])
-    R = {"note": "기준선(문자 n-gram 로지스틱 회귀, 질의만 입력). 공공 3개 도메인, 성남시 제외. 대형 모델 에이전트가 아니다."}
+    # 계획서 P9: "다수기관 복합 민원과 기관 소속 정보로 학습" — 접수 기관(one-hot)을 질의 텍스트와 함께 넣는다
+    orgs = sorted({d["org"] for d in tr})
+    org_x = lambda ds: csr_matrix([[float(d["org"] == o) for o in orgs] for d in ds])
+    Xtr = hstack([vec.fit_transform([query(d) for d in tr]), org_x(tr)]).tocsr()
+    Xdv = hstack([vec.transform([query(d) for d in dv]), org_x(dv)]).tocsr()
+    Xte = hstack([vec.transform([query(d) for d in te]), org_x(te)]).tocsr()
+    R = {"note": "기준선(문자 n-gram + 접수 기관 one-hot, 로지스틱 회귀). 질의(민원인 쪽 텍스트)와 기관 소속만 입력 — 답변은 보지 않는다. "
+                 "공공 3개 도메인, 성남시 제외. 대형 모델 에이전트가 아니다."}
     # ① 이관
     y = lambda ds: np.array([int(d["상담내용"].startswith("다수기관 복합 민원")) for d in ds])
     clf = LogisticRegression(max_iter=3000, class_weight="balanced").fit(Xtr, y(tr))
@@ -51,7 +57,7 @@ def main():
     R["② 상급자 연결 예측"] = {"AUC": round(auc(y2(te), c2.predict_proba(Xte)[:, 1]), 4), "positive_rate": round(float(y2(te).mean()), 4),
                             "target": "AUC ≥ 0.75",
                             "by_domain": {dom: round(auc(y2([d for d in te if d["domain"] == dom]),
-                                                         c2.predict_proba(vec.transform([query(d) for d in te if d["domain"] == dom]))[:, 1]), 4)
+                                                         c2.predict_proba(Xte[[i for i, d in enumerate(te) if d["domain"] == dom]])[:, 1]), 4)
                                           for dom in sorted({d["domain"] for d in te})}}
     # ③ 법령 검색 Recall@5 (법령 단위) — 로컬 조문 인덱스(BM25)만
     from ..grounding.search import ArticleIndex
