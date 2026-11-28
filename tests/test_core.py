@@ -163,8 +163,8 @@ def test_diagnose_modality_mismatch():
 
 def test_adapter_naming_roundtrip(tmp_path):
     """vLLM은 이름이 안 맞는 LoRA를 경고 없이 버린다(D-18) — 텍스트 전용 이름 ↔ 체크포인트 이름 변환과 판별을 확인한다."""
-    import torch
-    from safetensors.torch import save_file
+    torch = pytest.importorskip("torch")  # GPU 확장(pip install -e ".[gpu]")이 없으면 건너뛴다
+    save_file = pytest.importorskip("safetensors.torch").save_file
 
     from kocef.judge.adapters import adapter_naming, base_is_conditional, convert, ensure_vllm_compatible
     src = tmp_path / "a"

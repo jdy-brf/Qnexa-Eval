@@ -78,7 +78,7 @@
 ```bash
 # 코드 받기 · 설치 · 테스트(CPU)
 git clone https://github.com/jdy-brf/Qnexa-Eval && cd Qnexa-Eval
-pip install -e ".[dev]" && pytest -q
+pip install -e ".[dev]" && pytest -q   # GPU 확장 없이 돌리면 torch가 필요한 테스트 1개는 건너뛴다(skipped)
 
 # 학습데이터 샘플 구조 보기
 python -c "import json;print(json.load(open('examples/aihub_sample/sample_manifest.json')))"
