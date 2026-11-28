@@ -89,6 +89,43 @@ def _norm_status(v):
     return "score"
 
 
+def _repair_inner_quotes(seg: str) -> str:
+    """문자열 안에 이스케이프 없이 들어간 큰따옴표를 \\" 로 바꾼다.
+    근거 구절(span)은 응답을 그대로 옮기므로 응답 속 "…"가 그대로 들어와 JSON이 깨지는 일이 많다(D-22).
+    문자열 안의 따옴표 뒤(공백 제외)가 , : ] } 또는 끝이면 닫는 따옴표로, 아니면 내용으로 본다."""
+    out, in_str, esc, n = [], False, False, len(seg)
+    for i, ch in enumerate(seg):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                j = i + 1
+                while j < n and seg[j] in " \t\r\n":
+                    j += 1
+                if j < n and seg[j] not in ",:]}":
+                    out.append('\\"')
+                    continue
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        out.append(ch)
+    return "".join(out)
+
+
+def _decode_first(seg: str):
+    dec = json.JSONDecoder()
+    try:
+        return dec.raw_decode(seg)[0]
+    except Exception:
+        end = seg.rfind("}")
+        try:
+            return json.loads(seg[: end + 1])
+        except Exception:
+            return None
+
+
 def parse_output(text: str):
     """모델 출력에서 JSON을 꺼내 정규화한다. 실패하면 None."""
     if text is None:
@@ -100,17 +137,11 @@ def parse_output(text: str):
     obj = None
     for s in reversed(starts):
         seg = text[s:]
-        dec = json.JSONDecoder()
-        try:
-            obj, _ = dec.raw_decode(seg)
+        obj = _decode_first(seg)
+        if obj is None:
+            obj = _decode_first(_repair_inner_quotes(seg))
+        if obj is not None:
             break
-        except Exception:
-            end = seg.rfind("}")
-            try:
-                obj = json.loads(seg[: end + 1])
-                break
-            except Exception:
-                continue
     if obj is None or not isinstance(obj, dict):
         return None
     out = {}

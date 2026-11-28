@@ -207,11 +207,17 @@ def step_requests(C: Ctx):
             for u in us:
                 add(f"lodo|{dom}|{u['unit_id']}", u, lo, raw=u["response_raw"], exp="lodo", fold=dom)
         lp = [p for p in zs_pairs if p["domain"] == dom][:400]
+        ctrl = f"ctrl_{'conv' if MODALITY[dom] == '대화형' else 'doc'}"
+        has_ctrl = (lodo_dir / f"_ctrl_{MODALITY[dom]}" / "final").exists()
         for p in lp:
             u = C.units[p["unit_id"]]
             for side, resp in (("good", p["response_good"]), ("bad", p["response_bad"])):
                 add(f"lodo_pairs|{dom}|{p['pair_id']}|{side}", u, lo, response=resp, raw=u["response_raw"] if side == "good" else None,
                     exp="lodo_pairs", fold=dom, pair_id=p["pair_id"], side=side, dimension=p["dimension"], expected=p["perturbation"]["expected_dims"])
+                if has_ctrl:  # 같은 쌍을 같은 규모 대조 어댑터(전 도메인)로 — D-21
+                    add(f"lodo_pairs_ctrl|{dom}|{p['pair_id']}|{side}", u, ctrl, response=resp, raw=u["response_raw"] if side == "good" else None,
+                        exp="lodo_pairs_ctrl", fold=dom, pair_id=p["pair_id"], side=side, dimension=p["dimension"],
+                        expected=p["perturbation"]["expected_dims"])
         # 안정성: 대상(빠진 도메인 test) vs 분포 내 참조(학습 도메인 dev), 온도 0.8로 두 번
         tgt = [u for did in dl[:120] for u in spread([x for x in sorted(C.by_dialog[did], key=lambda x: x["turn_index"]) if x["turn_index"] > 0], 1)] \
             if MODALITY[dom] == "대화형" else [C.by_dialog[did][0] for did in dl[:120]]
@@ -266,6 +272,10 @@ def step_judge(py=sys.executable):
         p = stage_dir("05_judge/lodo") / dom / "final"
         if p.exists():
             cmd += ["--lora", f"lodo_{dom}={p}"]
+    for mod, tag in (("대화형", "conv"), ("문서형", "doc")):
+        p = stage_dir("05_judge/lodo") / f"_ctrl_{mod}" / "final"
+        if p.exists():
+            cmd += ["--lora", f"ctrl_{tag}={p}"]
     print("RUN", " ".join(cmd), flush=True)
     subprocess.run(cmd, check=True)
 
@@ -482,6 +492,12 @@ def step_score():
     R["pairs_by_type"] = {k: {"pair_acc": round(pair_acc(v)[0], 4), "n": len(v)} for k, v in sorted(types.items())}
     g6 = [(lg, lb) for m, lg, lb in pr if m["ptype"].startswith("G6")]
     R["G6_detection_rate(나쁜 쪽 근거성 ≤2)"] = round(np.mean([dim_score(lb, "근거성") is not None and dim_score(lb, "근거성") <= 2 for _, lb in g6]), 4) if g6 else None
+    # 유형별: 없는 조 번호(저장소 조회로 확정) vs 지어낸 법령명(오프라인 스냅샷에선 '해석 실패'로만 남는다, D-22)
+    g6t = collections.defaultdict(list)
+    for m, lg, lb in pr:
+        if m["ptype"].startswith("G6"):
+            g6t[m["ptype"]].append(dim_score(lb, "근거성") is not None and dim_score(lb, "근거성") <= 2)
+    R["G6_detection_by_type"] = {k: {"rate": round(float(np.mean(v)), 4), "n": len(v), "missed": int(len(v) - sum(v))} for k, v in sorted(g6t.items())}
     # 법령 노출 층화: 학습(train) 쌍·인용에 나온 조문/법령
     seen_art, seen_law = set(), set()
     for c in read_jsonl(stage_dir("03_grounding") / "citations.jsonl"):
@@ -597,6 +613,16 @@ def step_score():
         lodo[dom] = {"modality": MODALITY[dom], "lodo_auc": round(auc(y, list(sc.values())), 4), "n_dialogs": len(sc),
                      "in_domain_auc(same dialogs, 본 어댑터)": round(auc(y_same, own_same), 4) if own_same else None,
                      "lodo_pair_acc": round(pair_acc([(lg, lb, m["dimension"]) for m, lg, lb in lp])[0], 4) if lp else None}
+        # 같은 쌍을 본 어댑터(그 도메인을 보고 학습)로 채점한 판별 — 참고(학습 규모가 달라 하락폭에 규모 차이가 섞인다)
+        same = [(pr_map[m["pair_id"]][0], pr_map[m["pair_id"]][1], m["dimension"]) for m, _, _ in lp if m["pair_id"] in pr_map]
+        if same:
+            lodo[dom]["in_domain_pair_acc(same pairs, 본 어댑터)"] = round(pair_acc(same)[0], 4)
+        # 같은 쌍을 같은 규모 대조 어댑터(SFT 1,500, 그 도메인 포함)로 — LODO 하락폭(보조 '실제 성능', D-21)
+        lc = pairs_of("lodo_pairs_ctrl", lambda m, dom=dom: m["fold"] == dom)
+        if lc:
+            lodo[dom]["ctrl_pair_acc(same pairs, 같은 규모·도메인 포함)"] = round(pair_acc([(lg, lb, m["dimension"]) for m, lg, lb in lc])[0], 4)
+            if lodo[dom]["lodo_pair_acc"] is not None:
+                lodo[dom]["pair_acc_drop"] = round(lodo[dom]["ctrl_pair_acc(same pairs, 같은 규모·도메인 포함)"] - lodo[dom]["lodo_pair_acc"], 4)
     if lodo:
         conv = [v["lodo_auc"] for k, v in lodo.items() if v["modality"] == "대화형"]
         doc = [v["lodo_auc"] for k, v in lodo.items() if v["modality"] == "문서형"]
@@ -643,6 +669,22 @@ def step_score():
         h4["_4차원_평균_rho"] = round(float(np.mean(vals)), 4) if vals else None
         h4["_note"] = "LLM 대리(교사 모델, 정답 참고 자료 사용) — 사람 판정이 아니다. 계획서 ρ≥0.70(사람 400턴)은 판정 보류(D-08)."
         R["P7-4_h4_proxy"] = h4
+        # 상한 점검(D-20): 정답 참고 자료를 보는 교사 모델의 턴 점수도 상담 결과(만족)를 가려내는가 — 같은 400턴, 판정 모델과 나란히
+        ceil = {}
+        for name, labs in (("teacher(정답 참고)", {uid: tlab.get(f"h4|{uid}") for uid in jl}), ("판정 모델", jl)):
+            y, s, g = [], [], []
+            for m, _ in by_exp["h4"]:
+                lab = labs.get(m["unit_id"])
+                a = anchors.get(m["dialog_id"])
+                v = aggregate(lab) if lab else None
+                if v is None or not a or a.get("satisfied") is None:
+                    continue
+                y.append(a["satisfied"])
+                s.append(v)
+                g.append(m["domain"])
+            if len(set(y)) == 2:
+                ceil[name] = {"n": len(y), "within_domain_auc": round(within_group_auc(y, s, g), 4), "pooled_auc": round(auc(y, s), 4)}
+        R["anchor_ceiling_teacher_vs_judge"] = ceil
     if tp.exists():
         from .metrics import krippendorff_alpha_ordinal
         za = {m["item_id"]: lab for m, lab in by_exp["pilot_zs"]}

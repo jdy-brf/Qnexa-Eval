@@ -3,104 +3,104 @@
  "paths": {
   "대화형|정확도|research": {
    "dimension_specificity": 0.2135,
-   "judge_pair_acc": 0.7513,
+   "judge_pair_acc": 0.7475,
    "n_pairs": 429
   },
   "대화형|정확도|org": {
    "dimension_specificity": 0.1712,
-   "judge_pair_acc": 0.6733,
-   "judge_pair_acc_vs_research": -0.078,
+   "judge_pair_acc": 0.667,
+   "judge_pair_acc_vs_research": -0.0805,
    "n_pairs": 771
   },
   "대화형|관련성|research": {
    "dimension_specificity": 0.2835,
-   "judge_pair_acc": 0.9646,
+   "judge_pair_acc": 0.9687,
    "n_pairs": 607
   },
   "대화형|관련성|org": {
    "dimension_specificity": 0.2148,
-   "judge_pair_acc": 0.8084,
-   "judge_pair_acc_vs_research": -0.1562,
+   "judge_pair_acc": 0.8222,
+   "judge_pair_acc_vs_research": -0.1465,
    "n_pairs": 796
   },
   "대화형|일관성|research": {
-   "dimension_specificity": 0.2008,
-   "judge_pair_acc": 0.9459,
-   "n_pairs": 555
+   "dimension_specificity": 0.2004,
+   "judge_pair_acc": 0.9592,
+   "n_pairs": 674
   },
   "대화형|일관성|org": {
    "dimension_specificity": 0.2211,
-   "judge_pair_acc": 0.8624,
-   "judge_pair_acc_vs_research": -0.0835,
+   "judge_pair_acc": 0.8744,
+   "judge_pair_acc_vs_research": -0.0848,
    "n_pairs": 796
   },
   "대화형|근거성|research": {
    "dimension_specificity": 0.0575,
-   "judge_pair_acc": 0.8571,
+   "judge_pair_acc": 0.75,
    "n_pairs": 18
   },
   "대화형|근거성|org": {
    "dimension_specificity": 0.0702,
-   "judge_pair_acc": 0.7157,
-   "judge_pair_acc_vs_research": -0.1414,
+   "judge_pair_acc": 0.7059,
+   "judge_pair_acc_vs_research": -0.0441,
    "n_pairs": 799
   },
   "문서형|정확도|research": {
    "dimension_specificity": 0.5005,
-   "judge_pair_acc": 0.7647,
+   "judge_pair_acc": 0.7173,
    "n_pairs": 238
   },
   "문서형|정확도|org": {
    "dimension_specificity": 0.3291,
-   "judge_pair_acc": 0.657,
-   "judge_pair_acc_vs_research": -0.1077,
+   "judge_pair_acc": 0.6474,
+   "judge_pair_acc_vs_research": -0.0699,
    "n_pairs": 398,
-   "seongnam_posthoc_specificity": 0.3341
+   "seongnam_posthoc_specificity": 0.3317
   },
   "문서형|관련성|research": {
    "dimension_specificity": 0.019,
-   "judge_pair_acc": 0.9858,
+   "judge_pair_acc": 0.9884,
    "n_pairs": 388
   },
   "문서형|관련성|org": {
    "dimension_specificity": 0.0,
-   "judge_pair_acc": 0.9694,
-   "judge_pair_acc_vs_research": -0.0164,
+   "judge_pair_acc": 0.9847,
+   "judge_pair_acc_vs_research": -0.0037,
    "n_pairs": 98,
    "seongnam_posthoc_specificity": 0.0
   },
   "문서형|근거성|research": {
    "dimension_specificity": 0.4637,
-   "judge_pair_acc": 0.8811,
+   "judge_pair_acc": 0.8869,
    "n_pairs": 634
   },
   "문서형|근거성|org": {
    "dimension_specificity": 0.4848,
-   "judge_pair_acc": 0.7702,
-   "judge_pair_acc_vs_research": -0.111,
+   "judge_pair_acc": 0.8043,
+   "judge_pair_acc_vs_research": -0.0826,
    "n_pairs": 330,
    "seongnam_posthoc_specificity": 0.6066
   }
  },
  "real_bad_contrast": {
-  "대화형|llm_contradict_earlier|강": 0.9538,
-  "대화형|llm_contradict_earlier|약": 0.9328,
-  "대화형|llm_contradict_earlier|중": 0.9617,
+  "대화형|llm_contradict_earlier|강": 0.9566,
+  "대화형|llm_contradict_earlier|약": 0.944,
+  "대화형|llm_contradict_earlier|중": 0.965,
   "대화형|llm_fact_error|강": 0.9245,
   "대화형|llm_fact_error|약": 0.8887,
   "대화형|llm_fact_error|중": 0.9254,
-  "대화형|natural": 0.9983,
+  "대화형|natural": 0.9998,
   "문서형|G5_content_distortion|강": 0.7511,
   "문서형|G5_content_distortion|약": 0.6474,
   "문서형|G5_content_distortion|중": 0.8004,
   "문서형|llm_fact_error|강": 0.7012,
   "문서형|llm_fact_error|약": 0.7434,
   "문서형|llm_fact_error|중": 0.5649,
-  "문서형|natural": 0.9998,
+  "문서형|natural": 0.9997,
   "_mean_by_strength": {
-   "강": 0.8327,
-   "약": 0.8031,
-   "중": 0.8131
+   "강": 0.8334,
+   "약": 0.8059,
+   "중": 0.8139
   },
   "_default_strength": "약"
  },

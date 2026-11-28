@@ -442,10 +442,16 @@ def specificity(lg, lb, expected, modality):
 def step_finalize(D: Data, rng):
     w = W()
     out = stage_dir("04_counterfactual")
-    reqs = {r["id"]: r for r in read_jsonl(w / "teacher_requests.jsonl")}
+    # 1차 + 보강 라운드(r2, D-19) 파일을 함께 읽는다. r2의 차원 분리 채점(iso|…)은 라벨이 아니라 특이성 보조 측정용이다.
+    r2 = (w / "r2_teacher_out.jsonl").exists()
+    reqs = {r["id"]: r for f in ["teacher_requests.jsonl"] + (["r2_teacher_requests.jsonl"] if r2 else [])
+            for r in read_jsonl(w / f) if not r["id"].startswith("iso|")}
     labels = {}
     n_fail = 0
-    for o in read_jsonl(w / "teacher_out.jsonl"):
+    outs = [o for f in ["teacher_out.jsonl"] + (["r2_teacher_out.jsonl"] if r2 else []) for o in read_jsonl(w / f)]
+    for o in outs:
+        if o["id"].startswith("iso|"):
+            continue
         lab = parse_output(o["text"])
         if lab is None:
             n_fail += 1
@@ -454,9 +460,14 @@ def step_finalize(D: Data, rng):
         labels[o["id"]] = {"key": o["id"], "unit_id": r["unit_id"], "label": lab, "evidence": r.get("evidence"),
                            "cite_status": r.get("cite_status")}
     write_jsonl(out / "labels.jsonl", labels.values())
-    pairs = list(read_jsonl(w / "candidate_pairs.jsonl"))
+    pairs = list(read_jsonl(w / "candidate_pairs.jsonl")) + (list(read_jsonl(w / "r2_candidate_pairs.jsonl")) if r2 else [])
     # 자연 발생 쌍
-    for n in read_jsonl(w / "natural_candidates.jsonl"):
+    nat_all = list(read_jsonl(w / "natural_candidates.jsonl")) + (list(read_jsonl(w / "r2_natural_candidates.jsonl")) if r2 else [])
+    nat_seen = set()
+    for n in nat_all:
+        if (n["unit_id"], n["response"].strip()) in nat_seen:  # 같은 단위에 같은 응답이 다시 나오면 한 번만
+            continue
+        nat_seen.add((n["unit_id"], n["response"].strip()))
         u = D.units[n["unit_id"]]
         lg, lb = labels.get(rkey(u["unit_id"], u["response"])), labels.get(rkey(u["unit_id"], n["response"]))
         if not lg or not lb:
@@ -470,7 +481,8 @@ def step_finalize(D: Data, rng):
         if drops[best] < 2 or lg[best]["score"] < 4 or sum(1 for x in drops.values() if x == drops[best]) > 1:
             continue
         exp = [d for d, x in drops.items() if x >= 2]
-        pairs.append({"pair_id": f"{u['unit_id']}|{best}|natural|{n['model'].split('/')[-1]}", "unit_id": u["unit_id"],
+        pairs.append({"pair_id": f"{u['unit_id']}|{best}|natural|{n['model'].split('/')[-1]}" + (f"|{n['sample']}" if n.get("sample") else ""),
+                      "unit_id": u["unit_id"],
                       "dialog_id": u["dialog_id"], "domain": u["domain"], "org": u["org"], "modality": u["modality"],
                       "split": u["split"], "dimension": best, "response_good": u["response"], "response_bad": n["response"],
                       "perturbation": R.pert(best, "natural_model_response", "강" if drops[best] >= 3 else "중", exp,
@@ -570,7 +582,14 @@ def step_finalize(D: Data, rng):
         "org_mode>=80%": org_all_strict >= 0.8 or org_all_len >= 0.8, "org_mode_by_path": org_spec,
         "research_mode_by_path(strict)": research_spec,
         "split_counts": dict(collections.Counter(p["split"] for p in kept)),
+        "round2_included": r2,
     }
+    if r2:
+        from .round2 import isolated_specificity
+        iso = isolated_specificity()
+        if iso:
+            checks["dimension_specificity_isolated(차원 분리 채점, 표본)"] = iso
+            checks["specificity_isolated>=80%"] = iso.get("_all", {}).get("strict", 0) >= 0.8 or iso.get("_all", {}).get("lenient", 0) >= 0.8
     write_json(out / "checks.json", checks)
     L = ["# P4 망가뜨린 응답 쌍 통계", "", f"- 쌍 {len(kept):,}개(자동 검수 통과) / 후보 {len(pairs):,}개. 교사 채점: `{TEACHER_ID}`(학습에 쓰지 않는 외부 모델).",
          "", "| 차원 | 쌍 | 도메인 수 | 의도 차원 하락 | 차원 특이성(엄격) | 특이성(관대) |", "|---|---:|---:|---:|---:|---:|"]

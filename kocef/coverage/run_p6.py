@@ -27,6 +27,13 @@ def actual_verdict(a):
     return "사용 가능" if a >= 0.75 else ("주의" if a >= 0.65 else "사용 불가")
 
 
+def actual_verdict_pairs(drop):
+    """보조 '실제 성능'(D-21): 같은 쌍에서 같은 규모 대조 어댑터(전 도메인 SFT 1,500) 대비 LODO 어댑터의 판별 하락폭. 0.10은 계획서 P7-6의 '큰 하락' 기준."""
+    if drop is None or drop != drop:
+        return None
+    return "사용 가능" if drop < 0.05 else ("주의" if drop < 0.10 else "사용 불가")
+
+
 def main():
     rng = random.Random(SEED + 6)
     out = stage_dir("06_coverage")
@@ -88,10 +95,15 @@ def main():
         rows[dom] = {"signals": sig, "diagnosis": v, "overall": v["overall"], "table3": TABLE3[dom], "match_table3": v["overall"] == TABLE3[dom],
                      "actual_lodo_auc": (lodo.get(dom) or {}).get("lodo_auc"), "actual_verdict": act,
                      "match_actual": (v["overall"] == act) if act else None}
+        dp = (lodo.get(dom) or {}).get("pair_acc_drop")
+        actp = actual_verdict_pairs(dp)
+        rows[dom].update({"actual_pair_drop": dp, "actual_verdict_pairs": actp, "match_actual_pairs": (v["overall"] == actp) if actp else None})
         print(dom, json.dumps({k: rows[dom][k] for k in ("overall", "table3", "actual_verdict")}, ensure_ascii=False), sig, flush=True)
     n3 = sum(r["match_table3"] for r in rows.values())
     na = sum(bool(r["match_actual"]) for r in rows.values())
+    npr = sum(bool(r.get("match_actual_pairs")) for r in rows.values())
     summary = {"match_table3": f"{n3}/6", "pass_table3(>=5/6)": n3 >= 5, "match_actual": f"{na}/6", "pass_actual(>=5/6)": na >= 5,
+               "match_actual_pairs(보조, D-21)": f"{npr}/6",
                "embedder": emb.kind, "policy": policy}
     write_json(out / "diagnosis_lodo.json", {"rows": rows, "summary": summary})
     L = ["# P6 커버리지 진단기 — LODO 재현", "", f"정책 `kocef/coverage/policy.json` (버전 {policy['version']}, 신호를 보기 전에 고정). 임베딩: {emb.kind}.", "",
@@ -103,7 +115,10 @@ def main():
         L.append(f"| {dom} | {MODALITY[dom]} | {s['distance_effect']} | {s['oov_diff']} | {s['ks_length']} | {f(s['instability_ratio'])} | "
                  f"{f(s.get('citation_rate'))} | {f(s.get('store_availability'))} | {f(s.get('law_coverage'))} | **{r['overall']}** | {r['table3']} | "
                  f"{f(r['actual_lodo_auc'])} → {f(r['actual_verdict'])} |")
-    L += ["", f"- 표 3 재현: **{n3}/6** (기준 ≥5/6) · 판정 모델 실제 LODO 성능과 일치: **{na}/6** (기준 ≥5/6)", "",
+    L += ["", f"- 표 3 재현: **{n3}/6** (기준 ≥5/6) · 판정 모델 실제 LODO 성능(앵커 AUC)과 일치: **{na}/6** (기준 ≥5/6)",
+          f"- 보조(D-21): 앵커 AUC는 학습 범위 안에서도 0.5 근처라 '실제 성능'을 가르지 못한다. 같은 쌍에서 같은 규모 대조 어댑터 대비 LODO 판별 하락폭"
+          f"(<0.05 사용 가능 · <0.10 주의 · 그 이상 사용 불가)으로 본 실제 성능과의 일치: **{npr}/6** — "
+          + ", ".join(f"{d} {r.get('actual_pair_drop')}→{r.get('actual_verdict_pairs')}" for d, r in rows.items()), "",
           "## 차원별 진단과 이유", ""]
     for dom, r in rows.items():
         L.append(f"### {dom}")

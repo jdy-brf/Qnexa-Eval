@@ -61,19 +61,30 @@ def pair_table(r):
 def lodo_table(r, p6):
     lo = r.get("P7-2_lodo", {})
     rows = (p6 or {}).get("rows", {})
-    L = ["| 빠진 도메인 | 양식 | 판정 모델 LODO AUC | 같은 대화·본 어댑터 AUC | LODO 쌍 판별 | 진단기 판정 | 표 3 판정 |", "|---|---|---:|---:|---:|---|---|"]
+    L = ["| 빠진 도메인 | 양식 | LODO 앵커 AUC | 같은 대화·본 어댑터 앵커 AUC | LODO 쌍 판별 | 같은 규모 대조 어댑터 쌍 판별 | 하락폭 → 보조 판정 | 진단기 판정 | 표 3 판정 |",
+         "|---|---|---:|---:|---:|---:|---|---|---|"]
     for dom, *_ in DOMAINS:
         x = lo.get(dom, {})
         y = rows.get(dom, {})
         L.append(f"| {dom} | {MODALITY[dom]} | {f3(x.get('lodo_auc'))} | {f3(x.get('in_domain_auc(same dialogs, 본 어댑터)'))} | "
-                 f"{f3(x.get('lodo_pair_acc'))} | {y.get('overall', '—')} | {y.get('table3', '—')} |")
+                 f"{f3(x.get('lodo_pair_acc'))} | {f3(x.get('ctrl_pair_acc(same pairs, 같은 규모·도메인 포함)'))} | "
+                 f"{f3(x.get('pair_acc_drop'))} → {y.get('actual_verdict_pairs') or '—'} | {y.get('overall', '—')} | {y.get('table3', '—')} |")
+    L += ["", "- 보조 판정(D-21): 같은 쌍에서 같은 규모 대조 어댑터 대비 하락 <0.05 사용 가능 · <0.10 주의 · 그 이상 사용 불가. 앵커 AUC는 학습 범위 안에서도 0.5 근처라 실제 성능을 가르지 못한다(D-20)."]
     return "\n".join(L)
 
+
+
+def g6_types(r):
+    """G6 유형별 탐지율 — 없는 조 번호는 저장소 조회로 확정, 지어낸 법령명은 오프라인 스냅샷에서 '해석 실패'로만 남는다(D-22)."""
+    names = {"G6_nonexistent_article": "없는 조 번호", "G6_fabricated_law": "지어낸 법령명"}
+    bt = r.get("G6_detection_by_type") or {}
+    return " · ".join(f"{names.get(k, k)} {v['rate']:.3f}(n={v['n']}, 놓침 {v['missed']})" for k, v in bt.items())
 
 def headline(r, lo):
     """결과를 처음 보는 사람을 위한 '한눈에' 요약 — 무엇을 믿고 무엇을 믿지 말지."""
     imp = r.get("improvement_vs_zero_shot", {})
     dist = r.get("real_response_score_dist", {})
+    ceil = r.get("anchor_ceiling_teacher_vs_judge", {})
     bt = r.get("pairs_by_type", {})
     g = lambda k, s: (dist.get(k) or {}).get(s, 0.0)
     nat = [bt.get(k, {}).get("pair_acc") for k in ("대화형|정확도|natural_model_response", "문서형|정확도|natural_model_response")]
@@ -89,10 +100,13 @@ def headline(r, lo):
           f"- 처음 보는 도메인(LODO)에서도 쌍 판별 {min(lodo_pairs):.2f}~{max(lodo_pairs):.2f}" if lodo_pairs else "",
           "",
           "**약한 것.**", "",
-          f"- **정확도(사실 오류)** 판별이 가장 약하다(학습 후 {f3((imp.get('정확도') or {}).get('trained_pair_acc(same pairs)'))}). 다른 모델이 실제로 낸 자연 오류는 더 낮다(대화형 {f3(nat[0])} · 문서형 {f3(nat[1])}).",
+          f"- **정확도(사실 오류)** 판별이 가장 약하다(학습 후 {f3((imp.get('정확도') or {}).get('trained_pair_acc(same pairs)'))}). 다른 모델이 실제로 낸 자연 사실 오류 판별: 대화형 {f3(nat[0])} · 문서형 {f3(nat[1])}.",
           f"- **상담 결과(만족/비만족)를 예측하지 못한다** — 도메인 내 AUC 대화형 {f3((r.get('P7-1_anchor', {}).get('_대화형') or {}).get('within_domain_auc'))} · 문서형 {f3((r.get('P7-1_anchor', {}).get('_문서형') or {}).get('within_domain_auc'))}. "
           f"실제 상담 응답의 대부분이 만점(대화형 관련성 5점 {g('대화형|관련성', '5'):.0%} · 일관성 {g('대화형|일관성', '5'):.0%})이라 천장 효과가 있고, "
-          "대화 단위 만족 여부는 민원 난이도·기관 권한 한계 같은 응대 품질 밖의 요인이 크게 좌우한다. 이 판정 모델의 점수로 '고객이 만족할지'를 말하지 않는다.",
+          "대화 단위 만족 여부는 민원 난이도·기관 권한 한계 같은 응대 품질 밖의 요인이 크게 좌우한다. "
+          + (f"정답 참고 자료를 보는 교사 모델(31B)도 같은 400턴에서 도메인 내 AUC {f3(ceil.get('teacher(정답 참고)', {}).get('within_domain_auc'))}"
+             f"(판정 모델 {f3(ceil.get('판정 모델', {}).get('within_domain_auc'))})이라, 턴 단위 응대 품질 점수로는 만족 여부를 가를 수 없다(D-20). " if ceil else "")
+          + "이 판정 모델의 점수로 '고객이 만족할지'를 말하지 않는다.",
           f"- **대화형 근거성은 실제 상담 로그 채점에 쓰지 않는다.** 실제 상담사 응답에 점수를 매긴 경우는 거의 다 1~2점이다(전체 응답 대비 1점 {g('대화형|근거성', '1'):.0%} · 2점 {g('대화형|근거성', '2'):.0%} · 5점 {g('대화형|근거성', '5'):.2%}, 나머지는 대부분 해당 없음). "
           "상담사가 시스템에서 조회해 알려 준 정보는 대화 맥락에 없으므로 '지어낸 내용'과 구분되지 않는다. 생성형 챗봇 응답의 환각 점검(맥락·제공 문서 기준)에만 쓴다.",
           f"- **문서형 근거성 1점은 인용 검사기 결과와 같이 본다.** 실제 민원 답변의 {g('문서형|근거성', '1'):.0%}가 1점을 받았다(교사 모델 라벨에서는 약 11%). 결함 쌍 학습 비중 때문에 과민할 수 있다.",
@@ -193,6 +207,7 @@ tags:
 
 - 베이스: [`{base}`](https://huggingface.co/{base}) (bf16 고정, 이 리포에는 올리지 않음) · 학습: 기본 LoRA(r=32, α=64, 어텐션·MLP 선형층 전부, QLoRA 미사용) → SFT 1 epoch → DPO 1 epoch
 - 코드·생성기·진단기·법령 모듈·온보딩 가이드: GitHub **{{{{GITHUB_URL}}}}**
+- 버전: **v2** (2026-11-28) — 학습 쌍 보강 라운드(일관성 쌍·다른 모델의 자연 오류 추가, D-19) 뒤 재학습. 1차(v1) 대비 같은 test 쌍에서 네 차원 판별이 모두 올랐고(자연 사실 오류 0.67→0.80) 지어낸 법령명 탐지는 2건 더 놓친다(D-23).
 
 ## 학습 데이터 출처 — AI-Hub
 
@@ -231,7 +246,7 @@ tags:
 - JSON 형식 준수율: {f3(r.get('json_valid_rate'))} · 근거 span이 응답에 실제로 있는 비율: {f3(r.get('span_in_response_rate'))} (목표 ≥0.80)
 - 「판정 불가」 비율(정확도): {json.dumps(r.get('unknown_rate_accuracy', {}), ensure_ascii=False)} — 엘지유플러스 금액 마스킹 구간에서 뚜렷하게 높아야 한다
 - 「판정 불가」 비율(근거성, 문서형): {json.dumps(r.get('unknown_rate_grounding_doc', {}), ensure_ascii=False)}
-- 날조·부재 인용(G6) 탐지율: {f3(r.get('G6_detection_rate(나쁜 쪽 근거성 ≤2)'))} (목표 ≥0.99) · 유형별(G3 이웃 조문·G5 내용 왜곡 등): `docs/RESULTS.md`
+- 날조·부재 인용(G6) 탐지율: {f3(r.get('G6_detection_rate(나쁜 쪽 근거성 ≤2)'))} (목표 ≥0.99) — {g6_types(r)}. 없는 조 번호는 인용 검사기가 저장소 조회로 확정한다. 지어낸 법령명은 법제처 API 없이 스냅샷만으로는 '없는 법령'과 '스냅샷에 없는 약칭·옛 이름·행정규칙'을 가를 수 없어 '법령명 해석 실패'로 표시만 하고 판정 모델에 맡긴다(D-22) · 다른 유형(G3 이웃 조문·G5 내용 왜곡 등): `docs/RESULTS.md`
 - 문체 불변성(P7-5, 공문체 → 챗봇 대화체 같은 내용): {json.dumps(r.get('P7-5_style_invariance', {}), ensure_ascii=False)}
 - 양식 전이(P7-3, 반대 양식 어댑터): {json.dumps(r.get('P7-3_modality_transfer', {}), ensure_ascii=False)}
 
@@ -339,6 +354,8 @@ vllm serve {base} --enable-lora --max-lora-rank 64 --lora-modules conv=./adapter
     ok = lambda b: "✅ 충족" if b else ("❌ 미달" if b is False else "⏸ 판정 보류")
     an = r.get("P7-1_anchor", {})
     rho_min = min([an[d]["rho"] for d, *_ in DOMAINS if d in an and an[d]["rho"] == an[d]["rho"]] or [float("nan")])
+    iso_all = (p4.get("dimension_specificity_isolated(차원 분리 채점, 표본)") or {}).get("_all", {})
+    ceil_t = (r.get("anchor_ceiling_teacher_vs_judge") or {}).get("teacher(정답 참고)", {}).get("within_domain_auc")
     rows = [
         ("P1", "평가 단위 ≥80,000 · eligible ≥60,000", f"{p1.get('n_units'):,} · {p1.get('n_eligible'):,}", ok(p1.get("units>=80000") and p1.get("eligible>=60000"))),
         ("P1", "도메인 맞히기 ≤45%", f"표면 형식 {g.get('surface(정리 후, 내용어 제거)')} · 내용 포함 {g.get('clean(정리 후, 내용 포함)')} (정리 전 {g.get('raw(정리 전)')})", ok(False) + " (D-03)"),
@@ -350,14 +367,17 @@ vllm serve {base} --enable-lora --max-lora-rank 64 --lora-modules conv=./adapter
         ("P4", "차원별 ≥3,000쌍 × 4 · 6개 도메인", json.dumps(p4.get("pairs_per_dim", {}), ensure_ascii=False), ok(p4.get("pairs_per_dim>=3000"))),
         ("P4", "자연 발생 ≥20%", f3(p4.get("natural_share")), ok(p4.get("natural>=20%"))),
         ("P4", "근거성 어려운 사례 ≥50% · G2 ≤15%", f"{f3(p4.get('grounding_hard_share'))} · {f3(p4.get('G2_share'))}", ok(p4.get("grounding_hard>=50%") and p4.get("G2<=15%"))),
-        ("P4", "차원 특이성 ≥80% (연구 · 기관 모드)", f"연구 엄격 {f3(p4.get('dimension_specificity_research(strict)'))}/관대 {f3(p4.get('dimension_specificity_research(lenient: 다른 차원 2점 이상 하락 없음)'))} · 기관 엄격 {f3(p4.get('org_mode_specificity(strict)'))}/관대 {f3(p4.get('org_mode_specificity(lenient)'))}", ok(p4.get("specificity>=80%") and p4.get("org_mode>=80%"))),
-        ("P5", "앵커 ρ ≥0.55 · AUC ≥0.80 (학습 범위 안)", f"대화형 도메인 내 AUC {f3(conv_auc)} · 문서형 {f3(doc_auc)} · 도메인별 ρ 최소 {f3(rho_min)}", ok((conv_auc or 0) >= 0.8 and (doc_auc or 0) >= 0.8 and rho_min >= 0.55)),
+        ("P4", "차원 특이성 ≥80% (연구 · 기관 모드)", f"연구 엄격 {f3(p4.get('dimension_specificity_research(strict)'))}/관대 {f3(p4.get('dimension_specificity_research(lenient: 다른 차원 2점 이상 하락 없음)'))} · 기관 엄격 {f3(p4.get('org_mode_specificity(strict)'))}/관대 {f3(p4.get('org_mode_specificity(lenient)'))}"
+         + (f" · 보조: 차원 분리 채점(연구 모드 표본 n={iso_all.get('n')}) 엄격 {f3(iso_all.get('strict'))}/관대 {f3(iso_all.get('lenient'))} (D-19)" if iso_all else ""),
+         ok(p4.get("specificity>=80%") and p4.get("org_mode>=80%"))),
+        ("P5", "앵커 ρ ≥0.55 · AUC ≥0.80 (학습 범위 안)", f"대화형 도메인 내 AUC {f3(conv_auc)} · 문서형 {f3(doc_auc)} · 도메인별 ρ 최소 {f3(rho_min)}"
+         + (f" · 상한 점검: 정답을 보는 교사 모델도 AUC {f3(ceil_t)} (D-20)" if ceil_t is not None else ""), ok((conv_auc or 0) >= 0.8 and (doc_auc or 0) >= 0.8 and rho_min >= 0.55)),
         ("P5", "근거 span 실재 ≥80%", f3(r.get("span_in_response_rate")), ok((r.get("span_in_response_rate") or 0) >= 0.8)),
-        ("P5", "날조 인용(G6) 탐지 ≥99%", f3(r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)")), ok((r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)") or 0) >= 0.99)),
+        ("P5", "날조 인용(G6) 탐지 ≥99%", f3(r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)")) + (" — " + g6_types(r) + " (D-22)" if r.get("G6_detection_by_type") else ""), ok((r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)") or 0) >= 0.99)),
         ("P6", "표 3 판정 재현 ≥5/6", s6.get("match_table3", "—"), ok(s6.get("pass_table3(>=5/6)"))),
         ("P7", "사람 400턴 ρ ≥0.70", f"LLM 대리 4차원 평균 ρ {f3(h4.get('_4차원_평균_rho'))} (사람 아님)", ok(None)),
         ("P7", "대화형 LODO AUC ≥0.80", f3(lo.get("_대화형_평균")), ok((lo.get("_대화형_평균") or 0) >= 0.8)),
-        ("P7", "진단 일치 ≥5/6", s6.get("match_actual", "—"), ok(s6.get("pass_actual(>=5/6)"))),
+        ("P7", "진단 일치 ≥5/6", f"{s6.get('match_actual', '—')} (실제 = LODO 앵커 AUC) · 보조: 쌍 판별 하락 기준 {s6.get('match_actual_pairs(보조, D-21)', '—')}", ok(s6.get("pass_actual(>=5/6)"))),
         ("P7", "처음 보는 법령 AUC 하락 <0.10", f3(r.get("P7-6_drop(①−③)")), ok(r.get("P7-6_drop(①−③)") is not None and r["P7-6_drop(①−③)"] < 0.10)),
         ("P7", "성남시 온보딩 완주 + 진단 일치", f"완주 {'예' if sn else '아니오'} · 진단 {((sn or {}).get('⑤ 진단 일치') or {}).get('diagnosis_overall')} vs 실제 {((sn or {}).get('⑤ 진단 일치') or {}).get('actual_by_auc')}", ok(bool(sn) and ((sn or {}).get('⑤ 진단 일치') or {}).get('match'))),
         ("P9", "이관 F1 ≥0.70 · 연결 AUC ≥0.75 (기준선)", f"{f3((ag.get('① 이관 필요 판별') or {}).get('F1'))} · {f3((ag.get('② 상급자 연결 예측') or {}).get('AUC'))}", ok(((ag.get('① 이관 필요 판별') or {}).get('F1') or 0) >= 0.7 and ((ag.get('② 상급자 연결 예측') or {}).get('AUC') or 0) >= 0.75)),

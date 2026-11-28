@@ -167,3 +167,17 @@ def test_adapter_naming_roundtrip(tmp_path):
     out = ensure_vllm_compatible(str(src), str(base), cache_root=str(tmp_path / "cache"))
     assert out != str(src) and adapter_naming(out) == "conditional"
     assert ensure_vllm_compatible(str(dst), str(base)) == str(dst)  # 이미 맞으면 그대로
+
+
+def test_parse_output_repairs_inner_quotes():
+    # 근거 구절에 응답 속 큰따옴표가 그대로 들어온 출력(D-22)
+    from kocef.judge.prompt import parse_output
+    raw = ('{"정확도": {"status": "score", "score": 4, "span": []}, '
+           '"관련성": {"status": "score", "score": 5, "span": ["질의 요지는 "건축물 증축"에 관한 것으로"]}, '
+           '"일관성": {"status": "해당없음", "score": null, "span": []}, '
+           '"근거성": {"status": "score", "score": 2, "span": ["「건축법」 제11조"]}, "citations": []}')
+    lab = parse_output(raw)
+    assert lab is not None
+    assert lab["관련성"]["score"] == 5 and '"건축물 증축"' in lab["관련성"]["span"][0]
+    assert lab["근거성"]["score"] == 2
+    assert parse_output('{"정확도": {"status": "score", "score": 9}}') is None

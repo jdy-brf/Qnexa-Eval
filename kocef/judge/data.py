@@ -28,10 +28,18 @@ def judge_content_from_teacher(content: str) -> str:
 def load_teacher_inputs(modality):
     """rkey(unit_id, response) → 판정 입력 messages (교사 채점 때 만든 근거 묶음을 그대로 재사용)."""
     out = {}
-    p = stage_dir("04_counterfactual/work") / "teacher_requests.jsonl"
-    if not p.exists():
-        return out
+    w = stage_dir("04_counterfactual/work")
+    for p in (w / "teacher_requests.jsonl", w / "r2_teacher_requests.jsonl"):  # 1차 + 보강 라운드(D-19)
+        if p.exists():
+            out.update(_load_inputs(p, modality))
+    return out
+
+
+def _load_inputs(p, modality):
+    out = {}
     for r in read_jsonl(p):
+        if r["id"].startswith("iso|"):
+            continue
         m = r["messages"]
         if (modality == "문서형") != ("[양식] 문서형" in m[1]["content"]):
             continue

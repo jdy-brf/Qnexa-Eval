@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--private", action="store_true")
     ap.add_argument("--author-name", default="Qnexa-Eval")
     ap.add_argument("--author-email", default="noreply@users.noreply.github.com")
+    ap.add_argument("--version", default="v2", help="커밋 메시지에 적을 판정 모델 버전")
+    ap.add_argument("--note", default="", help="커밋 메시지 본문(변경 요약)")
     a = ap.parse_args()
     from huggingface_hub import HfApi
     api = HfApi()
@@ -41,7 +43,8 @@ def main():
     # ① HF 모델
     api.create_repo(a.hf_repo, repo_type="model", private=a.private, exist_ok=True)
     api.upload_folder(repo_id=a.hf_repo, folder_path=str(rel / "huggingface" / "model"), repo_type="model",
-                      commit_message="Qnexa-Eval v1.0: LoRA adapters (conv/doc), calibration, model card")
+                      commit_message=f"Qnexa-Eval {a.version}: LoRA adapters (conv/doc), calibration, model card",
+                      commit_description=a.note or None)
     print("HF:", f"https://huggingface.co/{a.hf_repo}")
     # ③ GitHub
     gh = rel / "github"
@@ -50,7 +53,8 @@ def main():
     sh("git", "config", "user.name", a.author_name, cwd=gh)
     sh("git", "config", "user.email", a.author_email, cwd=gh)
     sh("git", "add", "-A", cwd=gh)
-    msg = "Qnexa-Eval v1.0 — 한국어 상담 응대 4차원 평가 프레임워크\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    msg = (f"Qnexa-Eval {a.version} — 한국어 상담 응대 4차원 평가 프레임워크\n\n" + (a.note + "\n\n" if a.note else "")
+           + "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
     sh("git", "commit", "-m", msg, cwd=gh, check=False)
     exists = subprocess.run(["gh", "repo", "view", a.gh_repo], capture_output=True).returncode == 0
     if not exists:
