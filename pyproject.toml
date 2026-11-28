@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kocef"
+version = "1.0.0"
+description = "Qnexa-Eval (KoCEF): 한국어 상담 응대를 정확도·관련성·일관성·근거성 4차원으로 채점하고, 채점기를 '우리 기관에서 믿어도 되는가'부터 진단하는 평가 프레임워크"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "Qnexa-Eval contributors"}]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "scikit-learn>=1.3",
+  "pyarrow>=14",
+  "huggingface_hub>=0.25",
+  "pyahocorasick>=2.0",
+]
+
+[project.optional-dependencies]
+gpu = ["torch>=2.4", "transformers>=5.0", "peft>=0.18", "vllm>=0.30", "sentence-transformers>=2.7"]
+train = ["torch>=2.4", "transformers>=5.0", "peft>=0.18", "trl>=1.0", "datasets>=3.0", "accelerate>=1.0"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+kocef = "kocef.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["kocef*"]

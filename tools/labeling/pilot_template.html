@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KoCEF 파일럿 라벨링</title>
+<style>
+:root{
+  --bg:#EEF2F2; --paper:#FFFFFF; --surface:#F6F9F9; --ink:#14191B; --ink2:#3D4A4D; --ink3:#67777A;
+  --rule:#D2DBDB; --rule2:#E3E9E9; --accent:#0E5F68; --accent-soft:#DAEAEC;
+  --ok:#2C6E49; --ok-soft:#DEEDE4; --warn:#8A6100; --warn-soft:#F2E9D2; --bad:#9E3232; --bad-soft:#F3DEDE;
+  --target:#FFF4CC; --target-line:#C9A227; --agent:#F2F7F7; --cust:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1213; --paper:#141A1B; --surface:#1A2223; --ink:#E8EEEE; --ink2:#B2C0C1; --ink3:#849697;
+    --rule:#2C393A; --rule2:#232E2F; --accent:#5FBDC4; --accent-soft:#16383B;
+    --ok:#79C79A; --ok-soft:#18301F; --warn:#D9AE55; --warn-soft:#332912; --bad:#E08A8A; --bad-soft:#361D1D;
+    --target:#3A3214; --target-line:#A8801F; --agent:#172021; --cust:#141A1B;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;font-size:14.5px;line-height:1.65}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--paper);border-radius:4px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+code{background:var(--surface);padding:1px 4px;border-radius:3px;font-family:Consolas,monospace;font-size:.92em}
+
+header.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--rule)}
+header.top .title{font-weight:700}
+header.top .who{color:var(--ink2);font-size:13px}
+header.top .spacer{flex:1}
+header.top .prog{font-size:13px;color:var(--ink2)}
+.dirty{font-size:12px;color:var(--warn);background:var(--warn-soft);padding:2px 8px;border-radius:3px}
+.saved{font-size:12px;color:var(--ok);background:var(--ok-soft);padding:2px 8px;border-radius:3px}
+
+.start{max-width:760px;margin:32px auto;padding:0 16px}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:20px 22px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:18px}
+.card p{margin:6px 0}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.field input[type=text]{padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)}
+.rounds{display:flex;gap:10px;flex-wrap:wrap}
+.rounds label{flex:1;min-width:200px;border:1px solid var(--rule);border-radius:6px;padding:10px 12px;cursor:pointer}
+.rounds input{margin-right:6px}
+.warnbox{border-left:3px solid var(--bad);background:var(--bad-soft);padding:10px 12px;border-radius:4px;font-size:13.5px}
+.note{font-size:13px;color:var(--ink2)}
+ul.plain{margin:6px 0;padding-left:20px}
+
+.labelview{display:grid;grid-template-columns:190px minmax(0,1fr) 380px;gap:0;height:calc(100vh - 53px)}
+.list{border-right:1px solid var(--rule);overflow-y:auto;background:var(--paper)}
+.list .it{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--rule2);cursor:pointer;font-size:13px}
+.list .it.cur{background:var(--accent-soft)}
+.list .dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink3);flex:none}
+.list .it.done .dot{background:var(--ok);border-color:var(--ok)}
+.list .it.part .dot{background:var(--warn);border-color:var(--warn)}
+.list .it.flag .fl{color:var(--bad)}
+.list .meta{color:var(--ink3);font-size:12px}
+.content{overflow-y:auto;padding:16px 20px}
+.content .head{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.content .head b{color:var(--ink)}
+.utt{border:1px solid var(--rule2);border-radius:6px;padding:8px 12px;margin:6px 0;white-space:pre-wrap;word-break:break-word}
+.utt.agent{background:var(--agent)}
+.utt.cust{background:var(--cust)}
+.utt .spk{font-size:12px;color:var(--ink3);margin-bottom:2px}
+.utt.target{background:var(--target);border:2px solid var(--target-line)}
+.utt.target .spk{color:var(--ink);font-weight:700}
+.utt.after{opacity:.6}
+.doc .doc-meta{font-size:13px;color:var(--ink2);margin-bottom:8px}
+.doc-sec{background:var(--paper);border:1px solid var(--rule2);border-radius:6px;padding:10px 14px;margin:8px 0}
+.doc-sec.target{background:var(--target);border:2px solid var(--target-line)}
+.doc-sec .lab{font-size:12px;color:var(--ink3);margin-bottom:4px;font-weight:700}
+.doc-sec .txt{white-space:pre-wrap;word-break:break-word}
+mark{background:var(--accent-soft);color:var(--ink);padding:0 2px;border-radius:2px}
+ul.cites{margin:4px 0;padding-left:20px}
+.hint{font-size:12.5px;color:var(--ink3);margin:6px 0 0}
+
+.panel{border-left:1px solid var(--rule);overflow-y:auto;background:var(--paper);padding:12px 14px}
+.dim{border:1px solid var(--rule2);border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.dim.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.dim.off{opacity:.55}
+.dim .dn{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dim .dn b{font-size:14.5px}
+.dim .dq{font-size:12.5px;color:var(--ink2);margin:2px 0 6px}
+.dim .btns{display:flex;flex-wrap:wrap;gap:4px}
+.dim .btns button{padding:4px 0;min-width:34px;font-size:13px}
+.dim .btns button.st{min-width:64px;font-size:12px}
+.dim .btns button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.dim a.rb{font-size:12px;color:var(--accent);cursor:pointer}
+.panel textarea{width:100%;min-height:70px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;background:var(--paper);resize:vertical}
+.panel .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.panel .keys{font-size:12px;color:var(--ink3);margin-top:10px;line-height:1.6}
+
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:var(--paper);border-left:1px solid var(--rule);z-index:40;overflow-y:auto;padding:16px 22px;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.drawer .close{position:sticky;top:0;float:right}
+.rubric h1,.rubric h2,.rubric h3,.rubric h4{margin:18px 0 8px;line-height:1.35}
+.rubric h2{font-size:19px}.rubric h3{font-size:16.5px}.rubric h4{font-size:15px}
+.rubric table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13.5px}
+.rubric th,.rubric td{border:1px solid var(--rule);padding:5px 8px;text-align:left;vertical-align:top}
+.rubric th{background:var(--surface)}
+.rubric blockquote{margin:8px 0;padding:8px 12px;border-left:3px solid var(--warn);background:var(--warn-soft)}
+.rubric pre{background:var(--surface);padding:10px;overflow-x:auto;font-size:12.5px}
+.rubric .flash{outline:3px solid var(--accent);outline-offset:2px}
+
+.cmp{max-width:1100px;margin:24px auto;padding:0 16px}
+.cmp table.stat{border-collapse:collapse;width:100%;background:var(--paper);font-size:13.5px}
+.cmp table.stat th,.cmp table.stat td{border:1px solid var(--rule);padding:6px 10px;text-align:left}
+.cmp table.stat th{background:var(--surface)}
+.cmp td.num{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:3px;font-size:12px}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.mute{background:var(--surface);color:var(--ink3)}
+.dis{background:var(--paper);border:1px solid var(--rule);border-radius:6px;margin-top:12px}
+.dis .r{display:grid;grid-template-columns:80px 70px 110px 1fr 1fr;gap:8px;padding:7px 12px;border-bottom:1px solid var(--rule2);font-size:13px;cursor:pointer}
+.dis .r:hover{background:var(--accent-soft)}
+.dis .r.hd{font-weight:700;cursor:default;background:var(--surface)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding:30px 12px;overflow-y:auto}
+.modal .box{background:var(--bg);border-radius:8px;max-width:980px;width:100%;padding:16px 18px}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ab .c{background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;font-size:13.5px}
+
+@media (max-width:1000px){
+  .labelview{grid-template-columns:1fr;height:auto}
+  .list{max-height:180px;border-right:0;border-bottom:1px solid var(--rule)}
+  .panel{border-left:0;border-top:1px solid var(--rule)}
+  .dis .r{grid-template-columns:70px 60px 90px 1fr}
+  .dis .r > :nth-child(5){grid-column:4}
+}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="app"></main>
+
+<script type="application/json" id="kocef-data">__KOCEF_DATA__</script>
+
+<!-- 순수 로직 (DOM 없음) — Node로 시험할 수 있다 -->
+<script id="kocef-lib">
+var KOCEF_LIB = (function(){
+  'use strict';
+  var DIMS = ['정확도','관련성','일관성','근거성'];
+  var ST_SCORE = 'score', ST_NA = '판정불가', ST_NONE = '해당없음';
+
+  function applicable(item, dim){ return !(dim === '일관성' && item.modality === '문서형'); }
+
+  // 순서형 Krippendorff α (평가자 여러 명·결측 허용). units: [[v1, v2, ...], ...] 값은 1~5 정수
+  function alphaOrdinal(units){
+    var vals = [1,2,3,4,5], o = {}, c, k;
+    vals.forEach(function(a){ o[a] = {}; vals.forEach(function(b){ o[a][b] = 0; }); });
+    units.forEach(function(u){
+      var m = u.length; if (m < 2) return;
+      for (var i = 0; i < m; i++) for (var j = 0; j < m; j++) if (i !== j) o[u[i]][u[j]] += 1 / (m - 1);
+    });
+    var nc = {}, n = 0;
+    vals.forEach(function(a){ nc[a] = vals.reduce(function(s, b){ return s + o[a][b]; }, 0); n += nc[a]; });
+    if (n < 2) return null;
+    function d2(a, b){
+      if (a === b) return 0;
+      var lo = Math.min(a, b), hi = Math.max(a, b), s = 0;
+      for (var g = lo; g <= hi; g++) s += nc[g];
+      s -= (nc[lo] + nc[hi]) / 2;
+      return s * s;
+    }
+    var Do = 0, De = 0;
+    for (c = 1; c <= 5; c++) for (k = 1; k <= 5; k++) { var d = d2(c, k); Do += o[c][k] * d; De += nc[c] * nc[k] * d; }
+    Do /= n; De /= (n * (n - 1));
+    if (De === 0) return null;
+    return 1 - Do / De;
+  }
+
+  function parseJSONL(text){
+    var out = [], bad = [];
+    String(text).split(/\r?\n/).forEach(function(line, i){
+      if (!line.trim()) return;
+      try { out.push(JSON.parse(line)); } catch (e) { bad.push(i + 1); }
+    });
+    return { records: out, badLines: bad };
+  }
+
+  // 두 평가자 비교. items: 해당 회차 문항, recsA/recsB: JSONL 레코드
+  function compare(items, recsA, recsB){
+    var ma = {}, mb = {};
+    recsA.forEach(function(r){ ma[r.item_id] = r; });
+    recsB.forEach(function(r){ mb[r.item_id] = r; });
+    var rows = [], dis = [];
+    DIMS.forEach(function(dim){
+      var nApp = 0, stAgree = 0, pairs = [];
+      items.forEach(function(it){
+        if (!applicable(it, dim)) return;
+        var la = ma[it.item_id] && ma[it.item_id].labels && ma[it.item_id].labels[dim];
+        var lb = mb[it.item_id] && mb[it.item_id].labels && mb[it.item_id].labels[dim];
+        if (!la || !lb || !la.status || !lb.status) return;
+        nApp++;
+        if (la.status === lb.status) stAgree++;
+        else dis.push({ item_id: it.item_id, dim: dim, a: la, b: lb, sev: 9 });
+        if (la.status === ST_SCORE && lb.status === ST_SCORE) {
+          pairs.push([la.score, lb.score]);
+          var diff = Math.abs(la.score - lb.score);
+          if (diff >= 2) dis.push({ item_id: it.item_id, dim: dim, a: la, b: lb, sev: diff });
+        }
+      });
+      var n = pairs.length;
+      var exact = n ? pairs.filter(function(p){ return p[0] === p[1]; }).length / n : null;
+      var within1 = n ? pairs.filter(function(p){ return Math.abs(p[0] - p[1]) <= 1; }).length / n : null;
+      var alpha = alphaOrdinal(pairs);
+      var st = nApp ? stAgree / nApp : null;
+      var pass = alpha !== null && alpha >= 0.67 && within1 !== null && within1 >= 0.85 && st !== null && st >= 0.90;
+      rows.push({ dim: dim, nApp: nApp, n: n, alpha: alpha, exact: exact, within1: within1, status: st, pass: pass });
+    });
+    dis.sort(function(x, y){ return (y.sev - x.sev) || (x.item_id < y.item_id ? -1 : x.item_id > y.item_id ? 1 : 0); });
+    var missingA = items.filter(function(it){ return !ma[it.item_id] || !ma[it.item_id].complete; }).length;
+    var missingB = items.filter(function(it){ return !mb[it.item_id] || !mb[it.item_id].complete; }).length;
+    return { rows: rows, dis: dis, missingA: missingA, missingB: missingB };
+  }
+
+  // 아주 작은 마크다운 변환기 (기준서 표시용). 입력은 우리 기준서 파일이다.
+  function mdToHtml(md){
+    function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function inline(s){ return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>'); }
+    var lines = String(md).split(/\r?\n/), html = '', i = 0, code = null;
+    function isBlockStart(l){ return /^(#{1,4}\s|\s*\||>|```|\s*[-*]\s|\s*\d+\.\s|---+\s*$)/.test(l); }
+    while (i < lines.length) {
+      var l = lines[i], m;
+      if (/^```/.test(l)) { if (code) { html += '<pre>' + esc(code.join('\n')) + '</pre>'; code = null; } else { code = []; } i++; continue; }
+      if (code) { code.push(l); i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        var rows = []; while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+        var t = '<table>';
+        rows.forEach(function(r, ri){
+          if (ri === 1 && /^[\s|:\-]+$/.test(r)) return;
+          var cells = r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
+          var tag = ri === 0 ? 'th' : 'td';
+          t += '<tr>' + cells.map(function(c){ return '<' + tag + '>' + inline(c.trim()) + '</' + tag + '>'; }).join('') + '</tr>';
+        });
+        html += t + '</table>'; continue;
+      }
+      if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { var lv = Math.min(m[1].length + 1, 5); html += '<h' + lv + '>' + inline(m[2]) + '</h' + lv + '>'; i++; continue; }
+      if (/^>\s?/.test(l)) { var q = []; while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(inline(lines[i].replace(/^>\s?/, ''))); i++; } html += '<blockquote>' + q.join('<br>') + '</blockquote>'; continue; }
+      if (/^\s*[-*]\s+/.test(l)) { var it = []; while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { it.push('<li>' + inline(lines[i].replace(/^\s*[-*]\s+/, '')) + '</li>'); i++; } html += '<ul>' + it.join('') + '</ul>'; continue; }
+      if (/^\s*\d+\.\s+/.test(l)) { var ol = []; while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { ol.push('<li>' + inline(lines[i].replace(/^\s*\d+\.\s+/, '')) + '</li>'); i++; } html += '<ol>' + ol.join('') + '</ol>'; continue; }
+      if (/^---+\s*$/.test(l)) { html += '<hr>'; i++; continue; }
+      if (!l.trim()) { i++; continue; }
+      var p = []; while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) { p.push(inline(lines[i])); i++; }
+      if (p.length) html += '<p>' + p.join(' ') + '</p>'; else i++;
+    }
+    return html;
+  }
+
+  return { DIMS: DIMS, ST_SCORE: ST_SCORE, ST_NA: ST_NA, ST_NONE: ST_NONE,
+           applicable: applicable, alphaOrdinal: alphaOrdinal, parseJSONL: parseJSONL, compare: compare, mdToHtml: mdToHtml };
+})();
+if (typeof module !== 'undefined') module.exports = KOCEF_LIB;
+</script>
+
+<!-- 화면 -->
+<script>
+(function(){
+'use strict';
+var L = KOCEF_LIB, DIMS = L.DIMS, ST_SCORE = L.ST_SCORE, ST_NA = L.ST_NA, ST_NONE = L.ST_NONE;
+var DATA = JSON.parse(document.getElementById('kocef-data').textContent);
+var META = DATA.meta;
+var DIM_Q = {
+  '정확도': '응대에 담긴 사실·수치·절차·조건이 참인가',
+  '관련성': '직전 고객 발화(문서형은 질의)의 의도를 실제로 다루는가',
+  '일관성': '앞서 한 말이나 확인된 사실과 모순되지 않는가 (대화형만)',
+  '근거성': '주장이 근거로 뒷받침되며, 근거 밖 내용을 지어내지 않는가'
+};
+var S = { screen: 'start', rater: '', round: 1, idx: 0, labels: {}, active: 0, dirty: 0, lastExport: null, t0: null };
+
+function h(tag, attrs){
+  var e = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function(k){
+    var v = attrs[k]; if (v === null || v === undefined || v === false) return;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) add(e, arguments[i]);
+  return e;
+}
+function add(e, kid){
+  if (kid === null || kid === undefined || kid === false) return;
+  if (Array.isArray(kid)) { kid.forEach(function(k){ add(e, k); }); return; }
+  e.appendChild(typeof kid === 'string' || typeof kid === 'number' ? document.createTextNode(String(kid)) : kid);
+}
+function items(r){ return DATA.items.filter(function(it){ return it.round === r; }); }
+function cur(){ return items(S.round)[S.idx]; }
+function storeKey(){ return 'kocef-pilot::' + META.set_id + '::' + S.rater + '::R' + S.round; }
+function persist(){ try { localStorage.setItem(storeKey(), JSON.stringify({ labels: S.labels, lastExport: S.lastExport, dirty: S.dirty })); } catch (e) {} }
+function restore(){
+  S.labels = {}; S.lastExport = null; S.dirty = 0;
+  try { var raw = localStorage.getItem(storeKey()); if (raw) { var o = JSON.parse(raw); S.labels = o.labels || {}; S.lastExport = o.lastExport || null; S.dirty = o.dirty || 0; } } catch (e) {}
+}
+function savedCount(rater, round){
+  try {
+    var raw = localStorage.getItem('kocef-pilot::' + META.set_id + '::' + rater + '::R' + round);
+    if (!raw) return 0; var o = JSON.parse(raw) || {}, lab = o.labels || {};
+    return items(round).filter(function(it){ return isComplete(it, lab[it.item_id]); }).length;
+  } catch (e) { return 0; }
+}
+function rec(it){
+  var r = S.labels[it.item_id];
+  if (!r) {
+    r = { item_id: it.item_id, round: it.round, labels: {}, memo: '', flag: false, seconds: 0 };
+    if (it.modality === '문서형') r.labels['일관성'] = { status: ST_NONE, score: null, auto: true };
+    S.labels[it.item_id] = r;
+  }
+  return r;
+}
+function isComplete(it, r){ if (!r) return false; return DIMS.every(function(d){ return r.labels && r.labels[d] && r.labels[d].status; }); }
+function isTouched(it){ var r = S.labels[it.item_id]; return !!r && DIMS.some(function(d){ return r.labels[d] && !r.labels[d].auto; }); }
+function setLabel(it, dim, status, score){
+  if (!L.applicable(it, dim)) return;
+  var r = rec(it);
+  r.labels[dim] = { status: status, score: status === ST_SCORE ? score : null };
+  r.updated_at = new Date().toISOString();
+  S.dirty++; persist();
+}
+function activeDims(it){ return DIMS.filter(function(d){ return L.applicable(it, d); }); }
+function stamp(){ var d = new Date(), p = function(x){ return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); }
+function safeName(s){ return String(s).replace(/[\\/:*?"<>|\s]+/g, '_'); }
+function pct(x){ return x === null || x === undefined ? '—' : Math.round(x * 100) + '%'; }
+function num(x){ return x === null || x === undefined ? '—' : x.toFixed(2); }
+
+// ---------------- 타이머 ----------------
+function startTimer(){ S.t0 = Date.now(); }
+function stopTimer(){
+  if (S.screen !== 'label' || S.t0 === null) return;
+  var it = cur(); if (!it) return;
+  var sec = (Date.now() - S.t0) / 1000; S.t0 = null;
+  if (sec > 0 && sec < 3600) { var r = rec(it); r.seconds = (r.seconds || 0) + sec; persist(); }
+}
+
+// ---------------- 상단 막대 ----------------
+function renderTop(){
+  var top = document.getElementById('top'); top.innerHTML = '';
+  add(top, h('span', { class: 'title' }, 'KoCEF 파일럿 라벨링'));
+  if (S.screen === 'label') {
+    var list = items(S.round), done = list.filter(function(it){ return isComplete(it, S.labels[it.item_id]); }).length;
+    add(top, h('span', { class: 'who' }, S.rater + ' · ' + S.round + '회차 · 기준서 v' + META.rubric_version));
+    add(top, h('span', { class: 'prog' }, '완료 ' + done + ' / ' + list.length));
+    add(top, S.dirty > 0 ? h('span', { class: 'dirty' }, '저장 안 된 변경 ' + S.dirty + '건') : (S.lastExport ? h('span', { class: 'saved' }, 'JSONL 저장됨') : null));
+  } else if (S.screen === 'compare') {
+    add(top, h('span', { class: 'who' }, '두 평가자 비교'));
+  }
+  add(top, h('span', { class: 'spacer' }));
+  if (S.screen === 'label') {
+    add(top, h('button', { class: 'primary', onclick: exportJSONL, title: 'Ctrl+S' }, 'JSONL 저장'));
+    add(top, h('button', { onclick: function(){ pickFile(importJSONL); } }, 'JSONL 불러오기'));
+  }
+  add(top, h('button', { onclick: openRubric }, '기준서'));
+  if (S.screen !== 'compare') add(top, h('button', { onclick: function(){ stopTimer(); S.screen = 'compare'; render(); } }, '비교'));
+  if (S.screen !== 'start') add(top, h('button', { onclick: function(){ stopTimer(); S.screen = 'start'; render(); } }, '처음으로'));
+}
+
+// ---------------- 시작 화면 ----------------
+function renderStart(app){
+  var nameIn = h('input', { type: 'text', placeholder: '예: 평가자A 또는 이름', value: S.rater });
+  var roundSel = S.round;
+  var info = h('p', { class: 'note' });
+  var startBtn = h('button', { class: 'primary' }, '시작');
+  function refresh(){
+    var nm = nameIn.value.trim();
+    startBtn.disabled = !nm;
+    var c = nm ? savedCount(nm, roundSel) : 0;
+    info.textContent = nm && c ? ('이 브라우저에 저장된 진행분이 있습니다: ' + c + '건 완료 — 이어서 합니다.') : '';
+  }
+  nameIn.addEventListener('input', refresh);
+  var r1 = h('input', { type: 'radio', name: 'rd', value: '1' }), r2 = h('input', { type: 'radio', name: 'rd', value: '2' });
+  (roundSel === 2 ? r2 : r1).checked = true;
+  [r1, r2].forEach(function(r){ r.addEventListener('change', function(){ roundSel = +r.value; refresh(); }); });
+  startBtn.addEventListener('click', function(){
+    S.rater = nameIn.value.trim(); if (!S.rater) return;
+    S.round = roundSel; restore(); S.idx = 0; S.active = 0;
+    var list = items(S.round), firstOpen = list.findIndex(function(it){ return !isComplete(it, S.labels[it.item_id]); });
+    S.idx = firstOpen < 0 ? 0 : firstOpen;
+    S.screen = 'label'; render();
+  });
+  nameIn.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !startBtn.disabled) startBtn.click(); });
+  var n1 = items(1).length, n2 = items(2).length;
+  add(app, h('div', { class: 'start' },
+    h('div', { class: 'card' },
+      h('h2', null, 'H1 평가 기준서 파일럿'),
+      h('p', null, '두 평가자가 같은 건을 서로 보지 않고 각자 매긴 뒤, 「비교」 화면에서 맞춰 봅니다. 1회차는 기준서의 모호한 곳을 찾고, 2회차는 고친 기준서로 일치도를 잽니다.'),
+      h('div', { class: 'field' }, h('label', null, '평가자 이름'), nameIn),
+      h('div', { class: 'field' }, h('label', null, '회차'),
+        h('div', { class: 'rounds' },
+          h('label', null, r1, '1회차 — ' + n1 + '건 (모호한 곳 찾기)'),
+          h('label', null, r2, '2회차 — ' + n2 + '건 (일치도 재기)'))),
+      info,
+      h('div', { class: 'row' }, startBtn, ' ', h('button', { onclick: function(){ S.screen = 'compare'; render(); } }, '비교 화면'))
+    ),
+    h('div', { class: 'card' },
+      h('h2', null, '작업 방법'),
+      h('ul', { class: 'plain' },
+        h('li', null, '노란 칸이 평가할 응답입니다. 차원마다 1~5점, 또는 「판정 불가」·「해당 없음」을 고릅니다. 문서형의 일관성은 자동으로 「해당 없음」입니다.'),
+        h('li', null, '기준이 헷갈리면 차원 옆 「기준」을 누르세요. 기준서의 해당 부분이 열립니다.'),
+        h('li', null, '판단이 어려웠던 이유는 메모에 짧게 남겨 주세요. 조정 회의 때 가장 중요한 자료입니다.'),
+        h('li', null, '진행분은 이 브라우저에 자동 저장되지만, 브라우저 설정에 따라 사라질 수 있습니다. 「JSONL 저장」으로 파일을 자주 내려받으세요. 불러오기로 이어서 할 수 있습니다.'),
+        h('li', null, '문서형 답변 속 조문은 링크로 국가법령정보센터에서 확인할 수 있습니다(법령명·조 번호만 전달됩니다).')),
+      h('p', { class: 'note' }, '단축키: 1~5 점수 · U 판정 불가 · N 해당 없음 · ↑↓ 차원 이동 · ←→ 문항 이동 · Enter 다음 미완료 · Ctrl+S 저장')
+    ),
+    h('div', { class: 'card' },
+      h('div', { class: 'warnbox' }, '이 파일에는 AI-Hub 원 데이터 문장이 들어 있습니다. 외부에 공유하거나 올리지 마세요. 다른 평가자의 결과 파일을 미리 보지 마세요.'),
+      h('p', { class: 'note' }, '표본: ' + META.set_id + ' · 기준서 v' + META.rubric_version + ' · 만든 날 ' + META.built_at + ' · 시드 ' + META.seed)
+    )
+  ));
+  refresh(); nameIn.focus();
+}
+
+// ---------------- 라벨링 화면 ----------------
+function renderLabel(app){
+  var view = h('div', { class: 'labelview' });
+  var list = h('div', { class: 'list', id: 'list' });
+  var content = h('div', { class: 'content', id: 'content' });
+  var panel = h('div', { class: 'panel', id: 'panel' });
+  add(view, [list, content, panel]); add(app, view);
+  renderList(); renderContent(); renderPanel(); startTimer();
+}
+function renderList(){
+  var list = document.getElementById('list'); if (!list) return; list.innerHTML = '';
+  items(S.round).forEach(function(it, i){
+    var r = S.labels[it.item_id];
+    var cls = 'it' + (i === S.idx ? ' cur' : '') + (isComplete(it, r) ? ' done' : (isTouched(it) ? ' part' : '')) + (r && r.flag ? ' flag' : '');
+    add(list, h('div', { class: cls, onclick: function(){ go(i); } },
+      h('span', { class: 'dot' }),
+      h('span', null, it.item_id, h('span', { class: 'meta' }, ' ' + (it.modality === '대화형' ? '대화' : '문서'))),
+      r && r.flag ? h('span', { class: 'fl' }, '⚑') : null));
+  });
+  var curEl = list.querySelector('.cur'); if (curEl) curEl.scrollIntoView({ block: 'nearest' });
+}
+function utt(u, kind){
+  var label = (kind === 'target' ? '▶ 평가할 응답 · ' : kind === 'after' ? '(뒤 맥락) ' : '') + u.spk;
+  return h('div', { class: 'utt ' + (u.spk === '상담사' ? 'agent' : 'cust') + ' ' + kind }, h('div', { class: 'spk' }, label), h('div', null, u.text));
+}
+function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function markCites(el, text, cites){
+  var raws = cites.map(function(c){ return c.raw; }).filter(Boolean);
+  raws = raws.filter(function(x, i){ return raws.indexOf(x) === i; }).sort(function(a, b){ return b.length - a.length; });
+  if (!raws.length) { el.textContent = text; return; }
+  var re = new RegExp(raws.map(escRe).join('|'), 'g'), last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) add(el, text.slice(last, m.index));
+    add(el, h('mark', null, m[0])); last = m.index + m[0].length;
+    if (!m[0].length) re.lastIndex++;
+  }
+  if (last < text.length) add(el, text.slice(last));
+}
+function lawUrl(c){
+  var name = c.law.replace(/\s+/g, '');
+  var base = /조례$/.test(name) ? 'https://www.law.go.kr/자치법규/' : 'https://www.law.go.kr/법령/';
+  return base + encodeURIComponent(name) + (c.art ? '/' + encodeURIComponent(c.art) : '');
+}
+function itemBody(it){
+  if (it.modality === '대화형') {
+    var box = h('div', { class: 'dlg' });
+    it.context.forEach(function(u){ add(box, utt(u, 'ctx')); });
+    var t = utt(it.target, 'target'); add(box, t);
+    it.after.forEach(function(u){ add(box, utt(u, 'after')); });
+    return { el: box, target: t };
+  }
+  var d = it.doc, wrap = h('div', { class: 'doc' });
+  add(wrap, h('div', { class: 'doc-meta' }, it.org + ' · 상담일 ' + it.date));
+  if (d.title) add(wrap, h('div', { class: 'doc-sec' }, h('div', { class: 'lab' }, '제목'), h('div', { class: 'txt' }, d.title)));
+  add(wrap, h('div', { class: 'doc-sec' }, h('div', { class: 'lab' }, '질의'), h('div', { class: 'txt' }, d.q)));
+  var ans = h('div', { class: 'txt' }); markCites(ans, d.a, it.citations);
+  var tsec = h('div', { class: 'doc-sec target' }, h('div', { class: 'lab' }, '▶ 평가할 답변'), ans);
+  add(wrap, tsec);
+  if (it.citations.length) {
+    var ul = h('ul', { class: 'cites' });
+    it.citations.forEach(function(c){ add(ul, h('li', null, h('a', { href: lawUrl(c), target: '_blank', rel: 'noopener noreferrer' }, c.law + (c.art ? ' ' + c.art : '')))); });
+    add(wrap, h('div', { class: 'doc-sec' }, h('div', { class: 'lab' }, '답변 속 인용 — 국가법령정보센터에서 조문 확인'), ul,
+      h('p', { class: 'hint' }, '링크는 현행 조문을 엽니다. 상담일(' + it.date + ') 당시 조문은 법령 화면의 「연혁」에서 확인하세요. 링크가 열리지 않으면 법령명으로 검색하세요.')));
+  }
+  return { el: wrap, target: tsec };
+}
+function renderContent(){
+  var c = document.getElementById('content'); if (!c) return; c.innerHTML = '';
+  var it = cur();
+  var head = it.modality === '대화형'
+    ? [h('b', null, it.item_id), ' · 대화형 · ' + it.domain + ' · 상담사 턴 ' + (it.target_index + 1) + '번째 발화 (전체 ' + it.n_utts + '발화)']
+    : [h('b', null, it.item_id), ' · 문서형 · ' + it.domain];
+  add(c, h('div', { class: 'head' }, head));
+  var b = itemBody(it); add(c, b.el);
+  setTimeout(function(){ if (b.target) b.target.scrollIntoView({ block: it.modality === '대화형' ? 'center' : 'start' }); }, 0);
+}
+function renderPanel(){
+  var p = document.getElementById('panel'); if (!p) return; p.innerHTML = '';
+  var it = cur(), r = rec(it), dims = activeDims(it);
+  if (S.active >= dims.length) S.active = 0;
+  DIMS.forEach(function(dim){
+    var app = L.applicable(it, dim), lab = r.labels[dim] || {}, isActive = app && dims[S.active] === dim;
+    var btns = h('div', { class: 'btns' });
+    [1, 2, 3, 4, 5].forEach(function(v){
+      add(btns, h('button', { class: lab.status === ST_SCORE && lab.score === v ? 'sel' : '', disabled: !app,
+        onclick: function(){ setLabel(it, dim, ST_SCORE, v); S.active = Math.min(dims.indexOf(dim) + 1, dims.length - 1); refreshAll(); } }, String(v)));
+    });
+    [[ST_NA, '판정 불가'], [ST_NONE, '해당 없음']].forEach(function(pair){
+      add(btns, h('button', { class: 'st' + (lab.status === pair[0] ? ' sel' : ''), disabled: !app,
+        onclick: function(){ setLabel(it, dim, pair[0], null); S.active = Math.min(dims.indexOf(dim) + 1, dims.length - 1); refreshAll(); } }, pair[1]));
+    });
+    add(p, h('div', { class: 'dim' + (isActive ? ' active' : '') + (app ? '' : ' off'), onclick: function(){ if (app) { S.active = dims.indexOf(dim); renderPanel(); } } },
+      h('div', { class: 'dn' }, h('b', null, dim), h('a', { class: 'rb', onclick: function(e){ e.stopPropagation(); openRubric(dim); } }, '기준')),
+      h('div', { class: 'dq' }, app ? DIM_Q[dim] : '문서형은 자동으로 「해당 없음」'),
+      btns));
+  });
+  var memo = h('textarea', { placeholder: '메모 — 판단이 어려웠던 이유, 기준서에서 모호했던 부분' });
+  memo.value = r.memo || '';
+  memo.addEventListener('input', function(){ r.memo = memo.value; r.updated_at = new Date().toISOString(); S.dirty++; persist(); renderTop(); });
+  var flag = h('input', { type: 'checkbox' }); flag.checked = !!r.flag;
+  flag.addEventListener('change', function(){ r.flag = flag.checked; S.dirty++; persist(); renderList(); renderTop(); });
+  add(p, memo);
+  add(p, h('label', { class: 'note' }, flag, ' 문항 자체에 문제가 있음 (데이터 오류, 판단 불가능한 문항 등)'));
+  add(p, h('div', { class: 'row' },
+    h('button', { onclick: function(){ go(S.idx - 1); }, disabled: S.idx === 0 }, '← 이전'),
+    h('button', { onclick: function(){ go(S.idx + 1); }, disabled: S.idx >= items(S.round).length - 1 }, '다음 →'),
+    h('button', { class: 'primary', onclick: goNextOpen }, '다음 미완료')));
+  add(p, h('div', { class: 'keys' }, '1~5 점수 · U 판정 불가 · N 해당 없음 · ↑↓ 차원 · ←→ 문항 · Enter 다음 미완료 · Ctrl+S 저장'));
+}
+function refreshAll(){ renderPanel(); renderList(); renderTop(); }
+function go(i){
+  var n = items(S.round).length; if (i < 0 || i >= n) return;
+  stopTimer(); S.idx = i; S.active = 0;
+  renderList(); renderContent(); renderPanel(); renderTop(); startTimer();
+}
+function goNextOpen(){
+  var list = items(S.round), n = list.length;
+  for (var k = 1; k <= n; k++) { var j = (S.idx + k) % n; if (!isComplete(list[j], S.labels[list[j].item_id])) { go(j); return; } }
+  alert('모든 문항을 마쳤습니다. 「JSONL 저장」으로 결과 파일을 내려받으세요.');
+}
+
+// ---------------- 저장 · 불러오기 ----------------
+function exportJSONL(){
+  stopTimer();
+  var lines = [];
+  items(S.round).forEach(function(it){
+    var r = S.labels[it.item_id]; if (!r) return;
+    if (!isTouched(it) && !r.memo && !r.flag) return;
+    lines.push(JSON.stringify({ item_id: it.item_id, round: it.round, rater: S.rater, rubric_version: META.rubric_version, set_id: META.set_id,
+      modality: it.modality, domain: it.domain, labels: r.labels, memo: r.memo || '', flag: !!r.flag,
+      seconds: Math.round(r.seconds || 0), complete: isComplete(it, r), updated_at: r.updated_at || null }));
+  });
+  if (!lines.length) { alert('저장할 라벨이 아직 없습니다.'); startTimer(); return; }
+  var blob = new Blob([lines.join('\n') + '\n'], { type: 'application/x-ndjson' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'pilot_R' + S.round + '_' + safeName(S.rater) + '_' + stamp() + '.jsonl';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  S.dirty = 0; S.lastExport = new Date().toISOString(); persist(); renderTop(); startTimer();
+}
+function pickFile(cb, multiple){
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.jsonl,.json,.txt'; if (multiple) inp.multiple = true;
+  inp.addEventListener('change', function(){ if (inp.files && inp.files.length) cb(inp.files); });
+  inp.click();
+}
+function readFile(f, cb){ var fr = new FileReader(); fr.onload = function(){ cb(String(fr.result)); }; fr.readAsText(f, 'utf-8'); }
+function importJSONL(files){
+  readFile(files[0], function(text){
+    var res = L.parseJSONL(text), ids = {}, nOk = 0, wrongRound = 0, unknown = 0, otherRater = null, otherSet = false;
+    items(S.round).forEach(function(it){ ids[it.item_id] = it; });
+    res.records.forEach(function(x){
+      if (x.set_id && x.set_id !== META.set_id) otherSet = true;
+      if (x.rater && x.rater !== S.rater) otherRater = x.rater;
+    });
+    if (otherSet && !confirm('다른 표본 세트에서 만든 파일입니다. 그래도 불러올까요?')) return;
+    if (otherRater && !confirm('「' + otherRater + '」의 파일입니다. 지금 평가자는 「' + S.rater + '」입니다. 그래도 불러올까요?\n(다른 평가자의 결과를 보면 독립 평가가 깨집니다)')) return;
+    stopTimer();
+    res.records.forEach(function(x){
+      if (x.round !== S.round) { wrongRound++; return; }
+      var it = ids[x.item_id]; if (!it) { unknown++; return; }
+      var r = { item_id: x.item_id, round: x.round, labels: x.labels || {}, memo: x.memo || '', flag: !!x.flag, seconds: x.seconds || 0, updated_at: x.updated_at || null };
+      if (it.modality === '문서형') r.labels['일관성'] = { status: ST_NONE, score: null, auto: true };
+      S.labels[x.item_id] = r; nOk++;
+    });
+    S.dirty = 0; S.lastExport = new Date().toISOString(); persist();
+    renderList(); renderContent(); renderPanel(); renderTop(); startTimer();
+    alert(nOk + '건을 불러왔습니다.' + (wrongRound ? '\n다른 회차 ' + wrongRound + '건은 건너뛰었습니다.' : '') + (unknown ? '\n알 수 없는 문항 ' + unknown + '건은 건너뛰었습니다.' : '') + (res.badLines.length ? '\n읽지 못한 줄: ' + res.badLines.join(', ') : ''));
+  });
+}
+
+// ---------------- 기준서 ----------------
+var rubricHtml = null;
+function openRubric(dim){
+  var old = document.getElementById('drawer'); if (old) old.remove();
+  if (rubricHtml === null) rubricHtml = L.mdToHtml(META.rubric_md || '(기준서가 들어 있지 않습니다)');
+  var body = h('div', { class: 'rubric', html: rubricHtml });
+  var dr = h('div', { class: 'drawer', id: 'drawer' }, h('button', { class: 'close', onclick: function(){ dr.remove(); } }, '닫기 (Esc)'), body);
+  document.body.appendChild(dr);
+  if (typeof dim === 'string') {
+    var hs = body.querySelectorAll('h3,h4,h5');
+    for (var i = 0; i < hs.length; i++) if (hs[i].textContent.indexOf(dim + ' —') >= 0) { hs[i].scrollIntoView({ block: 'start' }); hs[i].classList.add('flash'); break; }
+  }
+}
+
+// ---------------- 비교 ----------------
+var CMP = { A: null, B: null, nameA: '', nameB: '' };
+function renderCompare(app){
+  var wrap = h('div', { class: 'cmp' }); add(app, wrap);
+  var round = CMP.A && CMP.A.length ? CMP.A[0].round : (CMP.B && CMP.B.length ? CMP.B[0].round : null);
+  function loader(slot){
+    return h('button', { onclick: function(){ pickFile(function(fs){ readFile(fs[0], function(t){
+      var res = L.parseJSONL(t);
+      if (!res.records.length) { alert('레코드를 읽지 못했습니다.'); return; }
+      CMP[slot] = res.records; CMP['name' + slot] = (res.records[0].rater || '?') + ' (' + fs[0].name + ')'; render();
+    }); }); } }, '평가자 ' + slot + ' 파일 불러오기');
+  }
+  add(wrap, h('div', { class: 'card' },
+    h('h2', null, '두 평가자 비교'),
+    h('p', { class: 'note' }, '두 사람이 같은 회차를 각자 마친 뒤, 각자의 JSONL 파일을 불러옵니다.'),
+    h('div', { class: 'row' }, loader('A'), h('span', { class: 'note' }, ' ' + (CMP.nameA || '아직 없음'))),
+    h('div', { class: 'row' }, loader('B'), h('span', { class: 'note' }, ' ' + (CMP.nameB || '아직 없음')))));
+  if (!(CMP.A && CMP.B)) return;
+  var rA = CMP.A[0].round, rB = CMP.B[0].round;
+  if (rA !== rB) { add(wrap, h('div', { class: 'warnbox' }, '두 파일의 회차가 다릅니다 (' + rA + '회차 / ' + rB + '회차).')); return; }
+  var warn = [];
+  if ((CMP.A[0].rater || '') === (CMP.B[0].rater || '')) warn.push('두 파일의 평가자 이름이 같습니다.');
+  var vA = CMP.A[0].rubric_version, vB = CMP.B[0].rubric_version;
+  if (vA !== vB) warn.push('두 파일의 기준서 버전이 다릅니다 (v' + vA + ' / v' + vB + ').');
+  var list = items(rA), res = L.compare(list, CMP.A, CMP.B);
+  if (res.missingA || res.missingB) warn.push('완료되지 않은 문항 — A ' + res.missingA + '건 / B ' + res.missingB + '건. 둘 다 매긴 차원만 계산합니다.');
+  warn.forEach(function(w){ add(wrap, h('div', { class: 'warnbox', style: 'margin-bottom:8px' }, w)); });
+
+  var tbl = h('table', { class: 'stat' },
+    h('tr', null, ['차원', '대상', '점수 쌍', 'α (순서형)', '정확 일치', '±1점 일치', '상태 일치', '판정'].map(function(x){ return h('th', null, x); })));
+  res.rows.forEach(function(r){
+    var chip = r.alpha === null ? h('span', { class: 'chip mute' }, '계산 불가') : (r.pass ? h('span', { class: 'chip ok' }, '통과') : h('span', { class: 'chip bad' }, '미달'));
+    add(tbl, h('tr', null,
+      h('td', null, r.dim), h('td', { class: 'num' }, String(r.nApp)), h('td', { class: 'num' }, String(r.n) + (r.n && r.n < 10 ? ' ⚠' : '')),
+      h('td', { class: 'num' }, num(r.alpha)), h('td', { class: 'num' }, pct(r.exact)), h('td', { class: 'num' }, pct(r.within1)), h('td', { class: 'num' }, pct(r.status)), h('td', null, chip)));
+  });
+  add(wrap, h('div', { class: 'card' },
+    h('h2', null, rA + '회차 결과'),
+    tbl,
+    h('p', { class: 'note' }, '통과 기준(차원마다 모두): α ≥ 0.67 · ±1점 일치 ≥ 85% · 상태(점수/판정 불가/해당 없음) 일치 ≥ 90%. ⚠ 표시는 점수 쌍이 10건 미만이라 참고만 하세요. 「계산 불가」는 점수가 한 값에 몰려 α를 낼 수 없는 경우입니다.'),
+    rA === 1 ? h('p', { class: 'note' }, '1회차는 기준서의 모호한 곳을 찾는 단계입니다. 통과 여부보다 아래 「의견이 갈린 건」과 메모를 보세요.') : null,
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: function(){ downloadReport(rA, res, list); } }, '조정 회의용 보고서(.md) 저장'))));
+
+  var ma = {}, mb = {}; CMP.A.forEach(function(x){ ma[x.item_id] = x; }); CMP.B.forEach(function(x){ mb[x.item_id] = x; });
+  var dis = h('div', { class: 'dis' }, h('div', { class: 'r hd' }, h('span', null, '문항'), h('span', null, '양식'), h('span', null, '차원'), h('span', null, 'A'), h('span', null, 'B')));
+  res.dis.forEach(function(d){
+    var it = list.filter(function(x){ return x.item_id === d.item_id; })[0];
+    add(dis, h('div', { class: 'r', onclick: function(){ openViewer(it, ma[d.item_id], mb[d.item_id]); } },
+      h('span', null, d.item_id), h('span', null, it.modality), h('span', null, d.dim + (d.sev === 9 ? ' (상태)' : ' (' + d.sev + '점 차)')),
+      h('span', null, labText(d.a)), h('span', null, labText(d.b))));
+  });
+  var flagged = list.filter(function(it){ return (ma[it.item_id] && ma[it.item_id].flag) || (mb[it.item_id] && mb[it.item_id].flag); });
+  add(wrap, h('div', { class: 'card' },
+    h('h2', null, '의견이 갈린 건 — ' + res.dis.length + '건'),
+    h('p', { class: 'note' }, '상태가 다르거나 점수가 2점 이상 차이 나는 경우입니다. 누르면 원문과 두 사람의 판정·메모가 나옵니다.'),
+    res.dis.length ? dis : h('p', null, '없습니다.'),
+    flagged.length ? h('p', { class: 'note' }, '문제 있음 표시된 문항: ' + flagged.map(function(x){ return x.item_id; }).join(', ')) : null));
+}
+function labText(l){ if (!l || !l.status) return '—'; return l.status === ST_SCORE ? String(l.score) + '점' : (l.status === ST_NA ? '판정 불가' : '해당 없음'); }
+function openViewer(it, a, b){
+  var old = document.getElementById('modal'); if (old) old.remove();
+  var box = h('div', { class: 'box' });
+  var m = h('div', { class: 'modal', id: 'modal', onclick: function(e){ if (e.target === m) m.remove(); } }, box);
+  add(box, h('div', { class: 'row', style: 'justify-content:space-between' }, h('b', null, it.item_id + ' · ' + it.modality + ' · ' + it.domain), h('button', { onclick: function(){ m.remove(); } }, '닫기 (Esc)')));
+  function col(name, r){
+    return h('div', { class: 'c' }, h('b', null, name),
+      DIMS.map(function(d){ return h('div', null, d + ': ' + labText(r && r.labels && r.labels[d])); }),
+      h('div', { class: 'note' }, '메모: ' + ((r && r.memo) || '—')), r && r.flag ? h('div', { class: 'note' }, '⚑ 문제 있음') : null);
+  }
+  add(box, h('div', { class: 'ab' }, col('평가자 A — ' + ((a && a.rater) || '?'), a), col('평가자 B — ' + ((b && b.rater) || '?'), b)));
+  add(box, itemBody(it).el);
+  document.body.appendChild(m);
+}
+function downloadReport(round, res, list){
+  var ma = {}, mb = {}; CMP.A.forEach(function(x){ ma[x.item_id] = x; }); CMP.B.forEach(function(x){ mb[x.item_id] = x; });
+  var md = ['# 파일럿 ' + round + '회차 비교 결과', '',
+    '- 평가자 A: ' + CMP.nameA, '- 평가자 B: ' + CMP.nameB,
+    '- 기준서: v' + CMP.A[0].rubric_version + ' / v' + CMP.B[0].rubric_version, '- 만든 때: ' + new Date().toISOString(), '',
+    '| 차원 | 대상 | 점수 쌍 | α(순서형) | 정확 일치 | ±1점 일치 | 상태 일치 | 판정 |', '|---|---|---|---|---|---|---|---|'];
+  res.rows.forEach(function(r){ md.push('| ' + [r.dim, r.nApp, r.n, num(r.alpha), pct(r.exact), pct(r.within1), pct(r.status), r.alpha === null ? '계산 불가' : (r.pass ? '통과' : '미달')].join(' | ') + ' |'); });
+  md.push('', '통과 기준: α ≥ 0.67 · ±1점 일치 ≥ 85% · 상태 일치 ≥ 90% (차원마다 모두)', '', '## 의견이 갈린 건 (' + res.dis.length + ')', '',
+    '| 문항 | 양식 | 차원 | A | B | A 메모 | B 메모 | 원인(회의에서 기록) |', '|---|---|---|---|---|---|---|---|');
+  res.dis.forEach(function(d){
+    var it = list.filter(function(x){ return x.item_id === d.item_id; })[0];
+    var clean = function(s){ return String(s || '').replace(/\|/g, '/').replace(/\r?\n/g, ' '); };
+    md.push('| ' + [d.item_id, it.modality, d.dim, labText(d.a), labText(d.b), clean(ma[d.item_id] && ma[d.item_id].memo), clean(mb[d.item_id] && mb[d.item_id].memo), ''].join(' | ') + ' |');
+  });
+  md.push('', '원인 분류: ① 정의가 모호함 → 문구 수정 ② 판단할 사례가 없음 → 경계 사례 추가 ③ 단순 실수 → 그대로');
+  var blob = new Blob([md.join('\n') + '\n'], { type: 'text/markdown' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pilot_R' + round + '_비교_' + stamp() + '.md';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+// ---------------- 키보드 · 공통 ----------------
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') { var dr = document.getElementById('drawer'); if (dr) dr.remove(); var md = document.getElementById('modal'); if (md) md.remove(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { if (S.screen === 'label') { e.preventDefault(); exportJSONL(); } return; }
+  if (S.screen !== 'label' || e.ctrlKey || e.metaKey || e.altKey) return;
+  var tag = (e.target && e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || tag === 'input') return;
+  var it = cur(), dims = activeDims(it), dim = dims[S.active], k = e.key;
+  if (k >= '1' && k <= '5') { setLabel(it, dim, ST_SCORE, +k); S.active = Math.min(S.active + 1, dims.length - 1); refreshAll(); e.preventDefault(); }
+  else if (k === 'u' || k === 'U') { setLabel(it, dim, ST_NA, null); S.active = Math.min(S.active + 1, dims.length - 1); refreshAll(); e.preventDefault(); }
+  else if (k === 'n' || k === 'N') { setLabel(it, dim, ST_NONE, null); S.active = Math.min(S.active + 1, dims.length - 1); refreshAll(); e.preventDefault(); }
+  else if (k === 'ArrowDown') { S.active = Math.min(S.active + 1, dims.length - 1); renderPanel(); e.preventDefault(); }
+  else if (k === 'ArrowUp') { S.active = Math.max(S.active - 1, 0); renderPanel(); e.preventDefault(); }
+  else if (k === 'ArrowRight') { go(S.idx + 1); e.preventDefault(); }
+  else if (k === 'ArrowLeft') { go(S.idx - 1); e.preventDefault(); }
+  else if (k === 'Enter') { goNextOpen(); e.preventDefault(); }
+});
+window.addEventListener('beforeunload', function(e){ stopTimer(); if (S.screen === 'label' && S.dirty > 0) { e.preventDefault(); e.returnValue = ''; } });
+
+function render(){
+  var app = document.getElementById('app'); app.innerHTML = '';
+  var dr = document.getElementById('drawer'); if (dr) dr.remove();
+  renderTop();
+  if (S.screen === 'start') renderStart(app);
+  else if (S.screen === 'label') renderLabel(app);
+  else renderCompare(app);
+}
+render();
+})();
+</script>
+</body>
+</html>

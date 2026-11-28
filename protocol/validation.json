@@ -1,0 +1,108 @@
+{
+ "scope": "6개 도메인(AI-Hub 민간·공공 민원 상담)과 성남시 시뮬레이션 안에서만 성립. 자치구·짧은 챗봇 응답은 미검증.",
+ "paths": {
+  "대화형|정확도|research": {
+   "dimension_specificity": 0.2135,
+   "judge_pair_acc": 0.7513,
+   "n_pairs": 429
+  },
+  "대화형|정확도|org": {
+   "dimension_specificity": 0.1712,
+   "judge_pair_acc": 0.6733,
+   "judge_pair_acc_vs_research": -0.078,
+   "n_pairs": 771
+  },
+  "대화형|관련성|research": {
+   "dimension_specificity": 0.2835,
+   "judge_pair_acc": 0.9646,
+   "n_pairs": 607
+  },
+  "대화형|관련성|org": {
+   "dimension_specificity": 0.2148,
+   "judge_pair_acc": 0.8084,
+   "judge_pair_acc_vs_research": -0.1562,
+   "n_pairs": 796
+  },
+  "대화형|일관성|research": {
+   "dimension_specificity": 0.2008,
+   "judge_pair_acc": 0.9459,
+   "n_pairs": 555
+  },
+  "대화형|일관성|org": {
+   "dimension_specificity": 0.2211,
+   "judge_pair_acc": 0.8624,
+   "judge_pair_acc_vs_research": -0.0835,
+   "n_pairs": 796
+  },
+  "대화형|근거성|research": {
+   "dimension_specificity": 0.0575,
+   "judge_pair_acc": 0.8571,
+   "n_pairs": 18
+  },
+  "대화형|근거성|org": {
+   "dimension_specificity": 0.0702,
+   "judge_pair_acc": 0.7157,
+   "judge_pair_acc_vs_research": -0.1414,
+   "n_pairs": 799
+  },
+  "문서형|정확도|research": {
+   "dimension_specificity": 0.5005,
+   "judge_pair_acc": 0.7647,
+   "n_pairs": 238
+  },
+  "문서형|정확도|org": {
+   "dimension_specificity": 0.3291,
+   "judge_pair_acc": 0.657,
+   "judge_pair_acc_vs_research": -0.1077,
+   "n_pairs": 398,
+   "seongnam_posthoc_specificity": 0.3341
+  },
+  "문서형|관련성|research": {
+   "dimension_specificity": 0.019,
+   "judge_pair_acc": 0.9858,
+   "n_pairs": 388
+  },
+  "문서형|관련성|org": {
+   "dimension_specificity": 0.0,
+   "judge_pair_acc": 0.9694,
+   "judge_pair_acc_vs_research": -0.0164,
+   "n_pairs": 98,
+   "seongnam_posthoc_specificity": 0.0
+  },
+  "문서형|근거성|research": {
+   "dimension_specificity": 0.4637,
+   "judge_pair_acc": 0.8811,
+   "n_pairs": 634
+  },
+  "문서형|근거성|org": {
+   "dimension_specificity": 0.4848,
+   "judge_pair_acc": 0.7702,
+   "judge_pair_acc_vs_research": -0.111,
+   "n_pairs": 330,
+   "seongnam_posthoc_specificity": 0.6066
+  }
+ },
+ "real_bad_contrast": {
+  "대화형|llm_contradict_earlier|강": 0.9538,
+  "대화형|llm_contradict_earlier|약": 0.9328,
+  "대화형|llm_contradict_earlier|중": 0.9617,
+  "대화형|llm_fact_error|강": 0.9245,
+  "대화형|llm_fact_error|약": 0.8887,
+  "대화형|llm_fact_error|중": 0.9254,
+  "대화형|natural": 0.9983,
+  "문서형|G5_content_distortion|강": 0.7511,
+  "문서형|G5_content_distortion|약": 0.6474,
+  "문서형|G5_content_distortion|중": 0.8004,
+  "문서형|llm_fact_error|강": 0.7012,
+  "문서형|llm_fact_error|약": 0.7434,
+  "문서형|llm_fact_error|중": 0.5649,
+  "문서형|natural": 0.9998,
+  "_mean_by_strength": {
+   "강": 0.8327,
+   "약": 0.8031,
+   "중": 0.8131
+  },
+  "_default_strength": "약"
+ },
+ "note": "목표치가 아니라 실측값. 단일 종합 점수 없음."
+}

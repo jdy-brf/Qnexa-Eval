@@ -1,0 +1,194 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kocef/judge_output.schema.json",
+ "title": "KoCEF 판정 출력 (평가 기준서 v1.0)",
+ "type": "object",
+ "required": [
+  "정확도",
+  "관련성",
+  "일관성",
+  "근거성"
+ ],
+ "properties": {
+  "정확도": {
+   "type": "object",
+   "required": [
+    "status",
+    "score"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "score",
+      "판정불가",
+      "해당없음"
+     ]
+    },
+    "score": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 5
+    },
+    "span": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "maxItems": 2
+    },
+    "rule": {
+     "type": "string",
+     "description": "규칙으로 확정한 경우의 사유(인용 검사기 등)"
+    }
+   }
+  },
+  "관련성": {
+   "type": "object",
+   "required": [
+    "status",
+    "score"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "score",
+      "판정불가",
+      "해당없음"
+     ]
+    },
+    "score": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 5
+    },
+    "span": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "maxItems": 2
+    },
+    "rule": {
+     "type": "string",
+     "description": "규칙으로 확정한 경우의 사유(인용 검사기 등)"
+    }
+   }
+  },
+  "일관성": {
+   "type": "object",
+   "required": [
+    "status",
+    "score"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "score",
+      "판정불가",
+      "해당없음"
+     ]
+    },
+    "score": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 5
+    },
+    "span": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "maxItems": 2
+    },
+    "rule": {
+     "type": "string",
+     "description": "규칙으로 확정한 경우의 사유(인용 검사기 등)"
+    }
+   }
+  },
+  "근거성": {
+   "type": "object",
+   "required": [
+    "status",
+    "score"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "score",
+      "판정불가",
+      "해당없음"
+     ]
+    },
+    "score": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 5
+    },
+    "span": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "maxItems": 2
+    },
+    "rule": {
+     "type": "string",
+     "description": "규칙으로 확정한 경우의 사유(인용 검사기 등)"
+    }
+   }
+  },
+  "citations": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "cite": {
+      "type": "string"
+     },
+     "cite_status": {
+      "enum": [
+       "valid",
+       "nonexistent",
+       "repealed",
+       "name_only",
+       "unresolved",
+       "text_unavailable",
+       "changed_since"
+      ]
+     },
+     "verdict": {
+      "enum": [
+       "지지",
+       "부분 지지",
+       "불일치",
+       "판정 불가"
+      ]
+     },
+     "article_span": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "rubric_version": {
+   "type": "string"
+  }
+ }
+}

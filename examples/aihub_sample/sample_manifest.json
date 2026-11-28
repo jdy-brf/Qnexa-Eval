@@ -1,0 +1,86 @@
+[
+ {
+  "domain": "액티벤처",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "액티벤처",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Validation",
+  "n_dialogs": 6
+ },
+ {
+  "domain": "엘지유플러스",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "엘지유플러스",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Validation",
+  "n_dialogs": 6
+ },
+ {
+  "domain": "하나카드",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "하나카드",
+  "sector": "민간",
+  "modality": "대화형",
+  "split": "Validation",
+  "n_dialogs": 6
+ },
+ {
+  "domain": "국립아시아문화전당",
+  "sector": "공공",
+  "modality": "대화형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "국립아시아문화전당",
+  "sector": "공공",
+  "modality": "대화형",
+  "split": "Validation",
+  "n_dialogs": 6
+ },
+ {
+  "domain": "중앙행정기관",
+  "sector": "공공",
+  "modality": "문서형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "중앙행정기관",
+  "sector": "공공",
+  "modality": "문서형",
+  "split": "Validation",
+  "n_dialogs": 6
+ },
+ {
+  "domain": "지방행정기관",
+  "sector": "공공",
+  "modality": "문서형",
+  "split": "Training",
+  "n_dialogs": 24
+ },
+ {
+  "domain": "지방행정기관",
+  "sector": "공공",
+  "modality": "문서형",
+  "split": "Validation",
+  "n_dialogs": 6
+ }
+]

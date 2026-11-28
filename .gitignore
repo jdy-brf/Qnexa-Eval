@@ -1,0 +1,31 @@
+# 원본 데이터·단계 결과물·체크포인트·법령 저장소는 리포에 넣지 않는다
+*.zip
+01_corpus/
+02_derived/
+03_grounding/
+04_counterfactual/
+05_judge/
+06_coverage/
+07_validation/
+08_release/
+law_store/
+law_raw/
+*.sqlite
+*.pkl
+*.safetensors
+*.bin
+checkpoints/
+sft_ckpt/
+dpo_ckpt/
+**/AIHub*/
+**/*원천데이터*/
+**/*라벨링데이터*/
+# 파이썬
+__pycache__/
+*.egg-info/
+.venv/
+envs/
+.pytest_cache/
+# 인증 정보
+.env
+*.key

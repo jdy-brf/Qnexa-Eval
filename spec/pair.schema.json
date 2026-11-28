@@ -1,0 +1,94 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kocef/pair.schema.json",
+ "title": "망가뜨린 응답 쌍(견본 벤치마크·현지 검증쌍)",
+ "type": "object",
+ "required": [
+  "pair_id",
+  "dimension",
+  "response_good",
+  "response_bad",
+  "perturbation"
+ ],
+ "properties": {
+  "pair_id": {
+   "type": "string"
+  },
+  "unit_id": {
+   "type": "string"
+  },
+  "domain": {
+   "type": "string"
+  },
+  "modality": {
+   "enum": [
+    "대화형",
+    "문서형"
+   ]
+  },
+  "dimension": {
+   "enum": [
+    "정확도",
+    "관련성",
+    "일관성",
+    "근거성"
+   ]
+  },
+  "response_good": {
+   "type": "string"
+  },
+  "response_bad": {
+   "type": "string"
+  },
+  "perturbation": {
+   "type": "object",
+   "required": [
+    "dimension",
+    "type",
+    "strength",
+    "generator",
+    "expected_dims"
+   ],
+   "properties": {
+    "dimension": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    },
+    "strength": {
+     "enum": [
+      "약",
+      "중",
+      "강"
+     ]
+    },
+    "generator": {
+     "type": "string"
+    },
+    "expected_dims": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "source": {
+   "enum": [
+    "research",
+    "natural",
+    "org"
+   ]
+  },
+  "evidence": {
+   "type": [
+    "array",
+    "null"
+   ]
+  },
+  "auto_review": {
+   "type": "string"
+  }
+ }
+}

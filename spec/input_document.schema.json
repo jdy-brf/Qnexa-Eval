@@ -1,0 +1,39 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kocef/input_document.schema.json",
+ "title": "기관 로그 — 문서형",
+ "type": "object",
+ "required": [
+  "doc_id",
+  "question",
+  "answer"
+ ],
+ "properties": {
+  "doc_id": {
+   "type": "string"
+  },
+  "question": {
+   "type": "string"
+  },
+  "answer": {
+   "type": "string"
+  },
+  "title": {
+   "type": "string"
+  },
+  "date": {
+   "type": "string",
+   "description": "YYYYMMDD"
+  },
+  "org": {
+   "type": "string"
+  },
+  "satisfied": {
+   "type": [
+    "integer",
+    "boolean",
+    "null"
+   ]
+  }
+ }
+}

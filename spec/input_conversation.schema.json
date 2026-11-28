@@ -1,0 +1,50 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kocef/input_conversation.schema.json",
+ "title": "기관 로그 — 대화형",
+ "type": "object",
+ "required": [
+  "dialog_id",
+  "turns"
+ ],
+ "properties": {
+  "dialog_id": {
+   "type": "string"
+  },
+  "turns": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "speaker",
+     "text"
+    ],
+    "properties": {
+     "speaker": {
+      "enum": [
+       "고객",
+       "상담사"
+      ]
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "date": {
+   "type": "string"
+  },
+  "org": {
+   "type": "string"
+  },
+  "satisfied": {
+   "type": [
+    "integer",
+    "boolean",
+    "null"
+   ],
+   "description": "앵커(품질 판정) — 있으면"
+  }
+ }
+}

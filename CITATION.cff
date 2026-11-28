@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+title: "Qnexa-Eval (KoCEF): Korean Counseling Evaluation Framework"
+message: "이 소프트웨어를 쓰면 아래 정보로 인용해 주세요."
+type: software
+version: 1.0.0
+date-released: 2026-11-27
+license: Apache-2.0
+repository-code: "https://github.com/jdy-brf/Qnexa-Eval"
+abstract: >-
+  한국어 상담 응대를 정확도·관련성·일관성·근거성 4차원으로 채점하는 판정 모델과,
+  기관이 자기 로그로 "이 채점기를 우리 기관에서 믿어도 되는가"를 먼저 진단하고 전용 평가셋을 만드는 프레임워크.
+  학습·검증 데이터: AI-Hub 「민간 민원 상담」·「공공 민원 상담」 LLM 사전학습 및 Instruction Tuning 데이터.
+keywords: [LLM-as-a-judge, Korean, customer service, civil complaints, evaluation, coverage diagnosis]
+authors:
+  - name: "Qnexa-Eval contributors"
