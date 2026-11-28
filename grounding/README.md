@@ -7,7 +7,7 @@
 |---|---|---|
 | 인용 추출 | `kocef/grounding/cite.py` | 법령명 사전(Aho-Corasick)으로 띄어쓰기 있는 긴 법령명까지 찾고, 「」·｢｣, 조·항·호·별표, 지시 표현(같은 법·동법·같은 법 시행령·법/영/규칙 제○조)을 푼다. 오프셋은 원문 기준 |
 | 법령명 해석 | 같은 파일 `resolve()` | 공백·가운뎃점 제거 → 법령명/약칭 일치 → 시행령·시행규칙 분리 일치 |
-| 인용 상태 | 같은 파일 `status()` | valid · nonexistent · repealed(삭제 조문) · name_only · unresolved · text_unavailable |
+| 인용 상태 | 같은 파일 `status()` | valid · nonexistent · repealed(삭제 조문) · name_only · unresolved · text_unavailable. unresolved에는 `name_absent`(현행 법령 목록에 없는 법령명, `name_absent()`)를 덧붙인다 — 규칙 단계에서만 쓴다 |
 | 저장소 | `kocef/grounding/store.py` | 조문 단위 SQLite — 스냅샷 모드 / API 모드 |
 | 조문 검색 | `kocef/grounding/search.py` | 조문 단위 BM25(문자 2-gram). 민원 텍스트로 검색할 때는 **이것만** 쓴다 |
 | 근거 묶음 | `kocef/grounding/bundle.py` | 판정 입력 = 응답이 인용한 조문 원문 + 질의로 검색한 상위 3개 조문 + 인용 검사기 결과 |

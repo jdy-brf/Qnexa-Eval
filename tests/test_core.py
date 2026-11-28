@@ -74,6 +74,22 @@ def test_g6_fabricated_absent(store):
         assert all(c["cite_status"] != "valid" for c in new)
 
 
+
+def test_name_absent_rule(store):
+    # 현행 법령 목록에 없는 법령명(D-24): 부분 이름·약칭은 '있음', 지어낸 이름은 '없음' → 근거성 상한 1
+    from kocef.grounding.cite import CitationExtractor
+    from kocef.judge.infer import enforce_rules
+    ex = CitationExtractor(store)
+    assert not ex.name_absent("가상건축법") and not ex.name_absent("가건법")     # 실제 이름 · 첫 글자가 같은 약칭
+    assert ex.name_absent("가상건축 진흥법")
+    raw = "「가상건축 진흥법」 제3조와 가상건축 관리법 제2조에 따라"
+    cs = [ex.status(c) for c in ex.extract(raw)]
+    assert [c["cite_status"] for c in cs] == ["unresolved", "unresolved"]
+    assert all(c.get("name_absent") for c in cs)                              # 띄어 쓴 이름은 앞 낱말까지 붙여 본다
+    lab = {d: {"status": "score", "score": 5, "span": []} for d in ("정확도", "관련성", "일관성", "근거성")}
+    assert enforce_rules(lab, {"cites": cs}, False)["근거성"]["score"] == 1
+    assert not any(c.get("name_absent") for c in (ex.status(c) for c in ex.extract("따라서 근로법 제2조에 따라")))  # 어미로 끝나는 앞 낱말은 붙이지 않는다
+
 # ---- 전송 규칙 ----------------------------------------------------------------------------------
 def test_lawapi_transmission_rules(tmp_path):
     from kocef.grounding.lawapi import LawAPI, TransmissionViolation, audit_fetch_log

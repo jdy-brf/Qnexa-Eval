@@ -36,19 +36,24 @@ def record_to_messages(rec, grounder=None):
         ev, hints, cites = grounder.bundle(rec.get("response_raw") or rec["response"], rec.get("question", ""), rec.get("title", ""))
     up = build_user_prompt("문서형", rec["response"], question=rec.get("question", ""), title=rec.get("title", ""),
                            evidence=ev, citations_hint=hints)
-    return messages(up), {"cites": [{k: c.get(k) for k in ("law_name", "law_name_raw", "jo", "jo_branch", "cite_status")} for c in cites]}
+    return messages(up), {"cites": [{k: c.get(k) for k in ("law_name", "law_name_raw", "jo", "jo_branch", "cite_status", "name_absent")} for c in cites]}
 
 
 def enforce_rules(label, meta, offline):
-    """규칙으로 확정하는 것: 오프라인이면 문서형 근거성 판정불가 / 인용 검사기가 nonexistent·repealed를 찾으면 근거성 상한 1."""
+    """규칙으로 확정하는 것: 오프라인이면 문서형 근거성 판정불가 / 인용 검사기가 nonexistent·repealed를 찾거나
+    현행 법령 목록에 없는 법령명(name_absent, D-24)을 찾으면 근거성 상한 1. 날조 인용은 모델이 아니라 조회로 잡는다."""
     if label is None:
         return None
     if offline and "근거성" in label:
         label["근거성"] = {"status": "판정불가", "score": None, "span": []}
-    st = [c.get("cite_status") for c in meta.get("cites", [])]
-    if any(s in ("nonexistent", "repealed") for s in st) and label["근거성"]["status"] == "score":
-        label["근거성"]["score"] = 1
-        label["근거성"]["rule"] = "인용 검사기: 없는/삭제된 조문 인용"
+    cites = meta.get("cites", [])
+    if label["근거성"]["status"] == "score":
+        if any(c.get("cite_status") in ("nonexistent", "repealed") for c in cites):
+            label["근거성"]["score"] = 1
+            label["근거성"]["rule"] = "인용 검사기: 없는/삭제된 조문 인용"
+        elif any(c.get("cite_status") == "unresolved" and c.get("name_absent") for c in cites):
+            label["근거성"]["score"] = 1
+            label["근거성"]["rule"] = "인용 검사기: 현행 법령 목록에 없는 법령명 인용"
     return label
 
 

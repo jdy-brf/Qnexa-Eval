@@ -41,6 +41,34 @@ def kind_guess(name: str) -> str:
     return "법령"
 
 
+NAME_PUNCT = re.compile(r"[\s·ㆍ\-‧・･,，?？()（）'\"‘’“”]")
+LOCAL_PREFIX = re.compile(r"^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|[가-힣]{1,4}(시|군|구|도))")
+
+
+def _name_norm(s: str) -> str:
+    """법령명 비교용 정규화 — '(이하 …)' 괄호 설명과 문장부호(반각 가운뎃점·쉼표 등)를 지운다."""
+    s = re.sub(r"\(이하[^)]*\)|（이하[^）]*）", "", s or "")
+    return NAME_PUNCT.sub("", s)
+
+
+NOT_NAME_END = re.compile(r"(하여|하고|해서|하며|에서|으로|부터|까지|라|아|어|여|게|지|던|한|된|는|은|을|를|이|가|에|의|로|과|와|도|만|서|며|고|면|나|요|다|및|등|해|중|상|시|후|전|간|뿐|께|들)$")
+NOT_NAME_WORD = {"관련", "해당", "현행", "개정", "동", "같은", "위", "본", "상기", "각", "그", "저", "구", "신", "개별", "관계", "당해", "소관",
+                 "적용", "근거", "종전", "기존", "별도", "다른", "모든", "특히", "다만", "또는", "그리고"}
+
+
+def _prev_name_word(raw: str, start: int):
+    """괄호 없이 띄어 쓴 이름의 앞 낱말(예: '근로기준 관리법 제2조'의 '근로기준') — 조사·어미로 끝나지 않는 명사꼴만."""
+    m = re.search(r"(?<![가-힣])([가-힣]{2,12})[ \t]+$", raw[:start])
+    if not m or m.group(1) in NOT_NAME_WORD or NOT_NAME_END.search(m.group(1)):
+        return None
+    return m.group(1)
+
+
+def _subseq(a: str, b: str) -> bool:
+    it = iter(b)
+    return all(ch in it for ch in a)
+
+
 class CitationExtractor:
     def __init__(self, store: LawStore):
         self.store = store
@@ -51,6 +79,37 @@ class CitationExtractor:
         self.A.make_automaton()
         self.lawname = {r[0]: r[1] for r in store.con.execute("SELECT law_id, name FROM laws")}
         self.norm2id = {k: v[0] for k, v in store.names().items()}
+
+    # ---- 현행 법령 목록에 없는 법령명 (D-24) ----------------------------------------------------
+    def _name_index(self):
+        if getattr(self, "_nidx", None) is None:
+            bases = sorted({re.sub(r"(시행령|시행규칙)$", "", _name_norm(n)) for n in self.store.names()})
+            first = {}
+            for b in bases:
+                first.setdefault(b[:1], []).append(b)
+            self._nidx = (bases, [x for x in bases if len(x) >= 4 and re.search(r"(법|법률)$", x)], first)
+        return self._nidx
+
+    def name_absent(self, name: str) -> bool:
+        """법률·시행령·시행규칙 꼴의 이름이 현행 법령 목록(스냅샷 = 판정 기준 시점)의 어떤 법령명·약칭과도 맞지 않는가.
+        부분 이름(창업지원법 ⊂ 중소기업창업 지원법), '법'/'법률' 꼬리만 다른 이름, 첫 글자가 같은 약칭(근기법 → 근로기준법),
+        실제 법령명 앞에 다른 말이 붙은 추출 잡음은 '있음'으로 본다. 조례·규칙(자치법규)·고시·영문·숫자가 든 이름은 판단하지 않는다."""
+        n = _name_norm(name)
+        if (re.search(r"[A-Za-z0-9]", n) or "조례" in n or (LOCAL_PREFIX.match(n) and n.endswith("규칙"))
+                or not re.search(r"(법률|법|시행령|시행규칙)$", n) or n.endswith("방법") or kind_guess(name) != "법령"):
+            return False
+        b = re.sub(r"(시행령|시행규칙)$", "", re.sub(r"법령$", "법", n))
+        if len(b) < 3:
+            return False
+        bases, bases_long, first = self._name_index()
+        if any(b in x for x in bases):
+            return False
+        if any(x in b and b.endswith(x[-1]) for x in bases_long):
+            return False
+        core = re.sub(r"(에관한)?(법률|법)$", "", b)
+        if len(core) >= 2 and any(core in x for x in bases):
+            return False
+        return not any(_subseq(b, x) for x in first.get(b[:1], []))
 
     # ---- 해석 --------------------------------------------------------------------------------
     def resolve(self, name: str):
@@ -158,7 +217,7 @@ class CitationExtractor:
                 continue
             lid, basis = self.resolve(nm)
             mentions.append({"start": s, "end": e, "law_id": lid, "law_name_raw": nm, "bracket": False,
-                             "ref_type": "direct", "basis": basis or "미해석"})
+                             "ref_type": "direct", "basis": basis or "미해석", "name_prev": None if lid else _prev_name_word(raw, s)})
             covered.append((s, e))
         # 지시 표현
         for m in REL.finditer(raw):
@@ -211,6 +270,7 @@ class CitationExtractor:
                     "hang": int(r["hang"]) if r["hang"] else None, "ho": int(r["ho"]) if r["ho"] else None,
                     "byeolpyo": int(r["bp"]) if r["bp"] else None,
                     "start": m["start"], "end": r["end"], "span": raw[m["start"]:r["end"]],
+                    **({"name_prev": m["name_prev"]} if m.get("name_prev") else {}),
                 })
         return cites
 
@@ -222,6 +282,10 @@ class CitationExtractor:
             c["kind"] = k
             c["cite_status"] = "text_unavailable" if k != "법령" else "unresolved"
             c["note"] = "스냅샷에 자치법규·행정규칙 없음" if k != "법령" else ("지시 표현 해소 실패" if c["ref_type"] == "relative" else "법령명 해석 실패")
+            if k == "법령" and c["ref_type"] != "relative":
+                # 규칙 단계(enforce_rules)에서만 쓰는 표시 — 판정 모델에 주는 상태 문구는 바꾸지 않는다(D-24)
+                c["name_absent"] = self.name_absent(c["law_name_raw"]) or bool(
+                    c.get("name_prev") and self.name_absent(c["name_prev"] + " " + c["law_name_raw"]))
             return c
         law = self.store.law(c["law_id"])
         c["kind"], c["law_name"] = law["kind"], law["name"]

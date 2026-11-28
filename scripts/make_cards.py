@@ -75,10 +75,34 @@ def lodo_table(r, p6):
 
 
 def g6_types(r):
-    """G6 유형별 탐지율 — 없는 조 번호는 저장소 조회로 확정, 지어낸 법령명은 오프라인 스냅샷에서 '해석 실패'로만 남는다(D-22)."""
+    """G6 유형별 탐지율 — 없는 조 번호는 저장소 조회로, 지어낸 법령명은 현행 법령 목록 조회(D-24)로 확정한다."""
     names = {"G6_nonexistent_article": "없는 조 번호", "G6_fabricated_law": "지어낸 법령명"}
     bt = r.get("G6_detection_by_type") or {}
     return " · ".join(f"{names.get(k, k)} {v['rate']:.3f}(n={v['n']}, 놓침 {v['missed']})" for k, v in bt.items())
+
+
+def p9_best(ag):
+    lc = ag.get("①② LoRA 분류기(Qwen3.5-9B, 질의만)") or {}
+    f1 = max((ag.get("① 이관 필요 판별") or {}).get("F1") or 0, lc.get("이관 F1(목표 ≥0.70)") or 0)
+    au = max((ag.get("② 상급자 연결 예측") or {}).get("AUC") or 0, lc.get("연결 AUC(목표 ≥0.75)") or 0)
+    return f1, au
+
+
+def p9_clf(ag):
+    s = f"기준선(문자 n-gram) {f3((ag.get('① 이관 필요 판별') or {}).get('F1'))} · {f3((ag.get('② 상급자 연결 예측') or {}).get('AUC'))}"
+    lc = ag.get("①② LoRA 분류기(Qwen3.5-9B, 질의만)")
+    if lc:
+        s += f" / LoRA 분류기(9B) {f3(lc.get('이관 F1(목표 ≥0.70)'))} · {f3(lc.get('연결 AUC(목표 ≥0.75)'))}"
+    return s + " — 질의만 입력(답변을 보면 정답이 샌다)"
+
+
+def p9_loop(ag):
+    lp = ag.get("④ 자가 검증 루프(초안 개선)")
+    if not lp:
+        return "미측정"
+    j, tch = lp.get("전체 문항 — 판정 모델") or {}, lp.get("전체 문항 — 교사 모델(독립)") or {}
+    return (f"200문항 중 {lp.get('rewritten_rate', 0):.0%} 재작성 · 판정 모델 기준 {j.get('before')}→{j.get('after')} ({j.get('gain'):+.2f}) · "
+            f"교사 모델(독립) 기준 {tch.get('before')}→{tch.get('after')} ({tch.get('gain'):+.2f}) (D-25)")
 
 def headline(r, lo):
     """결과를 처음 보는 사람을 위한 '한눈에' 요약 — 무엇을 믿고 무엇을 믿지 말지."""
@@ -207,7 +231,7 @@ tags:
 
 - 베이스: [`{base}`](https://huggingface.co/{base}) (bf16 고정, 이 리포에는 올리지 않음) · 학습: 기본 LoRA(r=32, α=64, 어텐션·MLP 선형층 전부, QLoRA 미사용) → SFT 1 epoch → DPO 1 epoch
 - 코드·생성기·진단기·법령 모듈·온보딩 가이드: GitHub **{{{{GITHUB_URL}}}}**
-- 버전: **v2** (2026-11-28) — 학습 쌍 보강 라운드(일관성 쌍·다른 모델의 자연 오류 추가, D-19) 뒤 재학습. 1차(v1) 대비 같은 test 쌍에서 네 차원 판별이 모두 올랐고(자연 사실 오류 0.67→0.80) 지어낸 법령명 탐지는 2건 더 놓친다(D-23).
+- 버전: **v2** (2026-11-28) — 학습 쌍 보강 라운드(일관성 쌍·다른 모델의 자연 오류 추가, D-19) 뒤 재학습. 1차(v1) 대비 같은 test 쌍에서 네 차원 판별이 모두 올랐고(자연 사실 오류 0.67→0.80) 판정 모델만으로는 지어낸 법령명을 2건 더 놓쳤으나(D-23) 현행 법령 목록 조회 규칙을 더해 날조 인용 탐지 0.996이 됐다(D-24).
 
 ## 학습 데이터 출처 — AI-Hub
 
@@ -246,7 +270,7 @@ tags:
 - JSON 형식 준수율: {f3(r.get('json_valid_rate'))} · 근거 span이 응답에 실제로 있는 비율: {f3(r.get('span_in_response_rate'))} (목표 ≥0.80)
 - 「판정 불가」 비율(정확도): {json.dumps(r.get('unknown_rate_accuracy', {}), ensure_ascii=False)} — 엘지유플러스 금액 마스킹 구간에서 뚜렷하게 높아야 한다
 - 「판정 불가」 비율(근거성, 문서형): {json.dumps(r.get('unknown_rate_grounding_doc', {}), ensure_ascii=False)}
-- 날조·부재 인용(G6) 탐지율: {f3(r.get('G6_detection_rate(나쁜 쪽 근거성 ≤2)'))} (목표 ≥0.99) — {g6_types(r)}. 없는 조 번호는 인용 검사기가 저장소 조회로 확정한다. 지어낸 법령명은 법제처 API 없이 스냅샷만으로는 '없는 법령'과 '스냅샷에 없는 약칭·옛 이름·행정규칙'을 가를 수 없어 '법령명 해석 실패'로 표시만 하고 판정 모델에 맡긴다(D-22) · 다른 유형(G3 이웃 조문·G5 내용 왜곡 등): `docs/RESULTS.md`
+- 날조·부재 인용(G6) 탐지율: {f3(r.get('G6_detection_rate(나쁜 쪽 근거성 ≤2)'))} (목표 ≥0.99) — {g6_types(r)}. 없는 조 번호는 인용 검사기가 저장소 조회로 확정하고, 지어낸 법령명은 현행 법령 목록(스냅샷 5,502개)의 어떤 법령명·약칭·부분 이름과도 맞지 않으면 규칙으로 근거성 1을 준다(D-24). 이 규칙은 실제 민원 답변의 1.2%(대부분 개정·폐지로 현행 목록에서 사라진 옛 법령명)에도 걸린다 · 다른 유형(G3 이웃 조문·G5 내용 왜곡 등): `docs/RESULTS.md`
 - 문체 불변성(P7-5, 공문체 → 챗봇 대화체 같은 내용): {json.dumps(r.get('P7-5_style_invariance', {}), ensure_ascii=False)}
 - 양식 전이(P7-3, 반대 양식 어댑터): {json.dumps(r.get('P7-3_modality_transfer', {}), ensure_ascii=False)}
 
@@ -373,14 +397,15 @@ vllm serve {base} --enable-lora --max-lora-rank 64 --lora-modules conv=./adapter
         ("P5", "앵커 ρ ≥0.55 · AUC ≥0.80 (학습 범위 안)", f"대화형 도메인 내 AUC {f3(conv_auc)} · 문서형 {f3(doc_auc)} · 도메인별 ρ 최소 {f3(rho_min)}"
          + (f" · 상한 점검: 정답을 보는 교사 모델도 AUC {f3(ceil_t)} (D-20)" if ceil_t is not None else ""), ok((conv_auc or 0) >= 0.8 and (doc_auc or 0) >= 0.8 and rho_min >= 0.55)),
         ("P5", "근거 span 실재 ≥80%", f3(r.get("span_in_response_rate")), ok((r.get("span_in_response_rate") or 0) >= 0.8)),
-        ("P5", "날조 인용(G6) 탐지 ≥99%", f3(r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)")) + (" — " + g6_types(r) + " (D-22)" if r.get("G6_detection_by_type") else ""), ok((r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)") or 0) >= 0.99)),
+        ("P5", "날조 인용(G6) 탐지 ≥99%", f3(r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)")) + (" — " + g6_types(r) + " (D-22·D-24)" if r.get("G6_detection_by_type") else ""), ok((r.get("G6_detection_rate(나쁜 쪽 근거성 ≤2)") or 0) >= 0.99)),
         ("P6", "표 3 판정 재현 ≥5/6", s6.get("match_table3", "—"), ok(s6.get("pass_table3(>=5/6)"))),
         ("P7", "사람 400턴 ρ ≥0.70", f"LLM 대리 4차원 평균 ρ {f3(h4.get('_4차원_평균_rho'))} (사람 아님)", ok(None)),
         ("P7", "대화형 LODO AUC ≥0.80", f3(lo.get("_대화형_평균")), ok((lo.get("_대화형_평균") or 0) >= 0.8)),
         ("P7", "진단 일치 ≥5/6", f"{s6.get('match_actual', '—')} (실제 = LODO 앵커 AUC) · 보조: 쌍 판별 하락 기준 {s6.get('match_actual_pairs(보조, D-21)', '—')}", ok(s6.get("pass_actual(>=5/6)"))),
         ("P7", "처음 보는 법령 AUC 하락 <0.10", f3(r.get("P7-6_drop(①−③)")), ok(r.get("P7-6_drop(①−③)") is not None and r["P7-6_drop(①−③)"] < 0.10)),
         ("P7", "성남시 온보딩 완주 + 진단 일치", f"완주 {'예' if sn else '아니오'} · 진단 {((sn or {}).get('⑤ 진단 일치') or {}).get('diagnosis_overall')} vs 실제 {((sn or {}).get('⑤ 진단 일치') or {}).get('actual_by_auc')}", ok(bool(sn) and ((sn or {}).get('⑤ 진단 일치') or {}).get('match'))),
-        ("P9", "이관 F1 ≥0.70 · 연결 AUC ≥0.75 (기준선)", f"{f3((ag.get('① 이관 필요 판별') or {}).get('F1'))} · {f3((ag.get('② 상급자 연결 예측') or {}).get('AUC'))}", ok(((ag.get('① 이관 필요 판별') or {}).get('F1') or 0) >= 0.7 and ((ag.get('② 상급자 연결 예측') or {}).get('AUC') or 0) >= 0.75)),
+        ("P9", "이관 F1 ≥0.70 · 연결 AUC ≥0.75", p9_clf(ag), ok(p9_best(ag)[0] >= 0.7 and p9_best(ag)[1] >= 0.75)),
+        ("P9", "자가 검증 루프로 초안 4차원 평균 +0.5", p9_loop(ag), ok(((ag.get("④ 자가 검증 루프(초안 개선)") or {}).get("전체 문항 — 교사 모델(독립)") or {}).get("gain", 0) >= 0.5)),
     ]
     R = ["# 결과 — 계획서 09절 목표치 대비", "", "> 부정적 결과도 그대로 싣는다. 미달은 실패가 아니라 이 과제의 발견이다. 사람 확인 지점(H1~H7)은 사람 없이 자동 대리로 진행했다(DECISIONS.md D-06~D-08).", "",
          *headline(r, lo), "", "## 목표치 대비 표", "",

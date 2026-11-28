@@ -59,7 +59,7 @@ class Ctx:
             return messages(build_user_prompt("대화형", response, context=ctx, after=after)), []
         ev, hints, cites = self.g.bundle(raw if raw is not None else response, u["question"], u.get("title", ""))
         return (messages(build_user_prompt("문서형", response, question=u["question"], title=u.get("title", ""), evidence=ev,
-                                           citations_hint=hints)), [c["cite_status"] for c in cites])
+                                           citations_hint=hints)), [c["cite_status"] for c in cites], [bool(c.get("name_absent")) for c in cites])
 
 
 def pilot_units(C):
@@ -245,15 +245,16 @@ def step_requests(C: Ctx):
             r["messages"] = hit or C.msgs(u, response, raw)[0]
         elif hit is not None:
             r["messages"] = hit
-            m["cite_status"] = [c["cite_status"] for c in C.g.check(raw if raw is not None else resp)]
+            cs = C.g.check(raw if raw is not None else resp)
+            m["cite_status"], m["cite_absent"] = [c["cite_status"] for c in cs], [bool(c.get("name_absent")) for c in cs]
         else:
             todo.append((i, (uid, response, raw)))
     import multiprocessing as mp
     with mp.get_context("fork").Pool(14) as pool:
         res = pool.map(_doc_job, [j for _, j in todo], chunksize=40)
-    for (i, _), (msgs, cst) in zip(todo, res):
+    for (i, _), (msgs, cst, cab) in zip(todo, res):
         reqs[i]["messages"] = msgs
-        meta[i]["cite_status"] = cst
+        meta[i]["cite_status"], meta[i]["cite_absent"] = cst, cab
     write_jsonl(W() / "requests.jsonl", reqs)
     write_jsonl(W() / "meta.jsonl", meta)
     print("requests", len(reqs), collections.Counter(m["exp"] for m in meta))
@@ -352,7 +353,8 @@ def step_score():
         lab = parse_output(o["text"])
         if lab is None:
             n_bad_json[m["exp"]] += 1
-        lab = enforce_rules(lab, {"cites": [{"cite_status": s} for s in m.get("cite_status", [])]}, False)
+        cab = m.get("cite_absent") or [False] * len(m.get("cite_status", []))
+        lab = enforce_rules(lab, {"cites": [{"cite_status": s, "name_absent": a} for s, a in zip(m.get("cite_status", []), cab)]}, False)
         outs[o["id"]] = lab
     by_exp = collections.defaultdict(list)
     for rid, m in meta.items():

@@ -76,8 +76,8 @@
   },
   "문서형|근거성|org": {
    "dimension_specificity": 0.4848,
-   "judge_pair_acc": 0.8043,
-   "judge_pair_acc_vs_research": -0.0826,
+   "judge_pair_acc": 0.7966,
+   "judge_pair_acc_vs_research": -0.0902,
    "n_pairs": 330,
    "seongnam_posthoc_specificity": 0.6066
   }
