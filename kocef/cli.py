@@ -27,7 +27,8 @@ def _adapters(args):
         ad[{"conv": "대화형", "doc": "문서형", "대화형": "대화형", "문서형": "문서형"}[k]] = p
     if not ad and getattr(args, "hf_repo", None):
         from huggingface_hub import snapshot_download
-        root = Path(snapshot_download(args.hf_repo))
+        # 배포 어댑터만 받는다(experiments/의 실험용 어댑터는 받지 않는다)
+        root = Path(snapshot_download(args.hf_repo, allow_patterns=["adapter_conv/*", "adapter_doc/*", "calibration/*"]))
         ad = {"대화형": str(root / "adapter_conv"), "문서형": str(root / "adapter_doc")}
     return ad
 

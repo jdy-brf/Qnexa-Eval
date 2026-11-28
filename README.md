@@ -14,6 +14,19 @@
 - 판정 모델(LoRA 어댑터 2종): **HuggingFace https://huggingface.co/shareit/Qnexa-Eval**
 - 학습·검증 데이터: **AI-Hub** 「민간 민원 상담 LLM 사전학습 및 Instruction Tuning 데이터」·「공공 민원 상담 LLM 사전학습 및 Instruction Tuning 데이터」 (aihub.or.kr) — 샘플: [`examples/aihub_sample/`](examples/aihub_sample/)
 
+## 과제 성과물 한눈에
+
+> **공개판 v2.3 (2026-11-28) — 과제 최종 제출본.** 성과물 전체 목록·학습 명세·확인 방법: [docs/DELIVERABLES.md](docs/DELIVERABLES.md)
+
+| 성과물 | 공개 위치 | 내용 |
+|---|---|---|
+| 학습된 판정 모델 | HuggingFace `shareit/Qnexa-Eval` — `adapter_conv/` · `adapter_doc/` | Qwen3.5-9B 기반 LoRA 어댑터 2종(대화형·문서형) + 도메인별 보정 파라미터 · 진단 정책 |
+| 실험용 어댑터 | HuggingFace `shareit/Qnexa-Eval` — `experiments/lodo/` | 처음 보는 도메인(LODO) 실험 어댑터 6종 + 같은 규모 대조 어댑터 2종(결과 재현용) |
+| 학습·평가 코드(프레임워크) | 이 리포 `kocef/` | 데이터 통합(P1) → 라벨 파생(P2) → 법령 근거(P3) → 학습 쌍 생성(P4) → 판정 모델 학습(P5) → 진단기(P6) → 검증(P7) → 공개(P8) → 에이전트 실험(P9) |
+| 학습데이터 샘플 | 이 리포 `examples/aihub_sample/` | AI-Hub 원 데이터 형식 그대로의 도메인별 샘플 + 사용법 |
+| 예제 | 이 리포 `examples/org_mode/` | 가짜 기관 로그로 진단 → 평가셋 생성 → 채점까지 한 번에 |
+| 문서 | 이 리포 `docs/` · `cards/` · `onboarding/` · `spec/` · `protocol/` | 구조 · 재현 절차 · 결과 · 모델/커버리지/데이터 카드 · 온보딩 가이드 · 평가 기준서 · 생성기 검증 보고서 |
+
 ---
 
 ## 왜 필요한가 — 사전 실험에서 확인한 세 가지
@@ -30,7 +43,7 @@
 |---|---|---|---|
 | **D1** | 검증된 평가셋 생성기 + 견본 벤치마크 | 기관 로그 → 챗봇 평가 문항(items) + 현지 검증쌍(judge_check). 생성 경로별 검증값을 함께 출력 | `kocef/counterfactual/` · [`protocol/`](protocol/) · [`benchmark/`](benchmark/) |
 | **D2** | 4차원 판정 모델 + 커버리지 진단기 + 법령 근거 모듈 | 응답 → 4차원 점수·근거 구절·인용별 판정 / 라벨 없이 "믿어도 되는가" / 인용 추출·법령 해석·조문 저장소·인용 검사기 | `kocef/judge/` · `kocef/coverage/` · `kocef/grounding/` |
-| **D3** | 업무 지원 에이전트(후속) | 이관·상급자 연결 예측, 법령 검색 기준선 | `kocef/agent/` (기준선만) |
+| **D3** | 업무 지원 에이전트(후속 실험) | 이관·상급자 연결 예측, 법령 검색, 답변 초안 자가 검증 루프 — 실험 코드와 측정 결과(분류기 가중치는 배포하지 않음) | `kocef/agent/` |
 
 ### 4차원 정의 (전문: [평가 기준서](spec/rubric.md))
 
@@ -85,14 +98,14 @@ j.score([{"modality": "문서형", "question": "단독주택 증축도 신고로
 
 **못 하는 것** — 판정 점수로 상담 결과(고객 만족/비만족)를 예측하지 못한다(도메인 내 AUC 0.48~0.51, 정답을 보는 31B 교사 모델도 0.51). 사실 오류(정확도) 판별이 가장 약하다.
 법령 원문은 2025-08 현행 스냅샷이라, 그 뒤 개정되거나 이름이 바뀐 옛 법령명을 인용한 답변은 '현행 목록에 없음'으로 근거성 1을 받는다(실제 민원 답변의 1.2%).
-대화형 근거성은 실제 상담 로그에 쓰지 않는다(상담사가 시스템에서 조회한 정보를 '지어낸 내용'과 구분하지 못한다). 사람 평가자 검증은 아직 없다.
+대화형 근거성은 실제 상담 로그에 쓰지 않는다(상담사가 시스템에서 조회한 정보를 '지어낸 내용'과 구분하지 못한다). 사람 평가자 검증은 이번 과제 범위 밖이다(후속 과제).
 → **같은 기관 안에서 챗봇끼리 비교하거나 결함을 1차로 걸러 내는 도구**로 쓴다. 자세한 해석: [docs/RESULTS.md](docs/RESULTS.md) 맨 앞 "한눈에".
 
 - 구조 한눈에: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 자주 묻는 질문: [docs/FAQ.md](docs/FAQ.md)
 - 결과 전체: [docs/RESULTS.md](docs/RESULTS.md) · 커버리지 카드: [cards/COVERAGE_CARD.md](cards/COVERAGE_CARD.md) · 생성기 검증: [protocol/VALIDATION.md](protocol/VALIDATION.md)
 - 검증 범위는 AI-Hub 6개 도메인(여행·통신·카드·공공 문화시설 대화형 / 중앙·지방행정 문서형)과 성남시 시뮬레이션뿐이다. **자치구(구청)·짧은 챗봇 응답은 미검증.**
-- 사람 평가자 검증(기준서 파일럿 H1, 사람 검증셋 400턴 H4, 쌍 검수 H2)은 아직 하지 못했다. 도구·표본은 준비돼 있고, 지금 실린 값은 LLM 대리 결과다(사람 아님). 구현 결정 기록: [docs/DECISIONS.md](docs/DECISIONS.md)
-- 법제처 OC 없이 공개 현행 법령 스냅샷(2025-08)으로 근거를 붙였다. 조례·고시·별표와 상담일 기준 조문 버전은 없다.
+- 사람 평가자 검증(기준서 파일럿 H1, 사람 검증셋 400턴 H4, 쌍 검수 H2)은 사람 평가자 투입이 필요해 이번 과제 범위에서 제외했다(후속 과제). 지금 실린 값은 LLM 대리 결과다(사람 아님). 표본 추출 스크립트와 라벨링 도구는 함께 들어 있다. 구현 결정 기록: [docs/DECISIONS.md](docs/DECISIONS.md)
+- 법령 근거는 인증키가 필요 없는 공개 현행 법령 스냅샷(2025-08)을 기준으로 한다. 조례·고시·별표와 상담일 기준 조문 버전은 들어 있지 않다(법제처 OC가 있으면 `kocef law-sync`로 보강할 수 있다 — 선택).
 
 ## 리포 구조
 
@@ -106,11 +119,24 @@ coverage/         진단 임계 정책(policy.json) · 학습 분포 참조 통�
 grounding/        법령 저장소·law-sync 사용법 · 전송 규칙
 cards/            모델 카드 · 커버리지 카드 · 데이터 카드
 onboarding/       새 기관 온보딩 가이드
-docs/             ARCHITECTURE.md(구조) · findings.md(사전 실험) · RESULTS.md · REPRODUCE.md · DECISIONS.md · FAQ.md
+docs/             DELIVERABLES.md(성과물 목록) · ARCHITECTURE.md(구조) · findings.md(사전 실험) · RESULTS.md · REPRODUCE.md · DECISIONS.md · FAQ.md
 examples/         aihub_sample/(AI-Hub 학습데이터 샘플) · org_mode/(가짜 기관 로그로 전 과정)
-scripts/          재현·도구 스크립트(H1 파일럿·H4 표본·카드 생성·공개 패키지)
+scripts/          재현·도구 스크립트(H1 파일럿·H4 표본·카드 생성·공개 패키지·업로드)
+tools/            사람 평가용 라벨링 도구(HTML)
 tests/            최소 회귀 테스트(pytest, CPU)
 ```
+
+## 후속 과제 (이번 과제 범위 밖)
+
+이번 공개판은 학습된 모델과 학습·평가 코드를 공개하는 데까지가 범위다. 아래는 사람 작업이나 외부 인증키가 필요해 후속 과제로 남겼고, 필요한 도구는 이 리포에 들어 있다.
+
+| 후속 과제 | 필요한 것 | 리포에 있는 도구 |
+|---|---|---|
+| 평가 기준서 사람 파일럿(H1) — 두 평가자 30건 + 50건 | 평가자 2명 | `scripts/build_pilot_set.py` · `tools/labeling/pilot_template.html` |
+| 사람 검증셋 400턴(H4) — 판정 모델 점수와 사람 점수의 상관 | 주 평가자 1명 + 두 번째 평가자 | `scripts/build_h4_set.py` |
+| 학습 쌍 사람 검수(H2) · 진단 임계값 사업 판단(H5) | 검수자 · 운영 기관 | `coverage/policy.json`(현재 자동값) |
+| 상담일 기준 법령 연혁 · 조례 · 별표 | 법제처 OC | `kocef law-sync` |
+| 자치구(구청) · 짧은 챗봇 응답으로 검증 범위 넓히기 | 해당 기관 로그 + 앵커 100건 | `kocef diagnose` · `kocef build-benchmark` · [온보딩 가이드](onboarding/GUIDE.md) |
 
 ## 라이선스 (4계층)
 

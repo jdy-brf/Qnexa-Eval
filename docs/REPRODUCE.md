@@ -10,7 +10,7 @@
 | 파이썬 | 3.12 · torch 2.13(cu130) · transformers 5.19 · peft 0.22 · trl 1.19 · vLLM 0.32 · sentence-transformers |
 | 데이터 | AI-Hub 「민간 민원 상담」(23)·「공공 민원 상담」(24) LLM 사전학습 및 Instruction Tuning 데이터 — 직접 신청해 받는다 |
 | 모델 | 판정 베이스 후보 Qwen/Qwen3.5-9B · google/gemma-4-12B-it · microsoft/Phi-4-reasoning, 생성·교사 google/gemma-4-31B-it, 임베딩 BAAI/bge-m3 |
-| 법령 | 공개 현행 스냅샷(HF `mosshoon/korean-laws`, 2025-08) — 또는 법제처 OC(`LAW_OC`)로 `law-sync` |
+| 법령 | 공개 현행 스냅샷(HF `mosshoon/korean-laws`, 2025-08) (인증키 불필요) — 선택: 법제처 OC(`LAW_OC`)가 있으면 `law-sync`로 연혁·조례 보강 |
 
 ```bash
 pip install -e ".[gpu,train]"

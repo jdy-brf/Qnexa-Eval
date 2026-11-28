@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kocef"
-version = "1.0.0"
+version = "2.3.0"
 description = "Qnexa-Eval (KoCEF): 한국어 상담 응대를 정확도·관련성·일관성·근거성 4차원으로 채점하고, 채점기를 '우리 기관에서 믿어도 되는가'부터 진단하는 평가 프레임워크"
 readme = "README.md"
 requires-python = ">=3.10"

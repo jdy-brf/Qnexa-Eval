@@ -3,7 +3,8 @@
 
 순서(MANIFEST 권장): ① HF 모델 리포 생성·업로드 → ② 자리표시자 채우기(build_release.py 재실행) → ③ GitHub 리포 생성·푸시 → ④ HF 카드 갱신
 인증: HF는 환경변수 HF_TOKEN, GitHub은 gh CLI 로그인. 토큰 값은 어디에도 기록하지 않는다.
-사용: python scripts/publish.py --hf-repo shareit/Qnexa-Eval --gh-repo jdy-brf/Qnexa-Eval [--private]
+사용: python scripts/publish.py --hf-repo shareit/Qnexa-Eval --gh-repo jdy-brf/Qnexa-Eval --version v2.3 [--note ...] [--tag v2.3 --release-notes notes.md] [--private]
+--tag를 주면 GitHub 태그·릴리스와 HF 태그를 같은 이름으로 만든다(이미 있으면 건너뛴다).
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ def main():
     ap.add_argument("--author-email", default="noreply@users.noreply.github.com")
     ap.add_argument("--version", default="v2", help="커밋 메시지에 적을 판정 모델 버전")
     ap.add_argument("--note", default="", help="커밋 메시지 본문(변경 요약)")
+    ap.add_argument("--tag", default=None, help="GitHub 태그·릴리스와 HF 태그 이름(예: v2.3)")
+    ap.add_argument("--release-notes", default=None, help="GitHub 릴리스 본문 파일(마크다운)")
     a = ap.parse_args()
     from huggingface_hub import HfApi
     api = HfApi()
@@ -43,7 +46,7 @@ def main():
     # ① HF 모델
     api.create_repo(a.hf_repo, repo_type="model", private=a.private, exist_ok=True)
     api.upload_folder(repo_id=a.hf_repo, folder_path=str(rel / "huggingface" / "model"), repo_type="model",
-                      commit_message=f"Qnexa-Eval {a.version}: LoRA adapters (conv/doc), calibration, model card",
+                      commit_message=f"Qnexa-Eval {a.version}: LoRA adapters (conv/doc, experiments/lodo), calibration, model card",
                       commit_description=a.note or None)
     print("HF:", f"https://huggingface.co/{a.hf_repo}")
     # ③ GitHub
@@ -72,6 +75,20 @@ def main():
     # ④ HF 카드 갱신(이미 GitHub 주소가 채워진 카드) — 변경이 없으면 HF가 무시
     api.upload_file(path_or_fileobj=str(rel / "huggingface" / "model" / "README.md"), path_in_repo="README.md", repo_id=a.hf_repo,
                     commit_message="model card: link GitHub")
+    # ⑤ 태그·릴리스 — 같은 이름으로 GitHub(태그 + 릴리스)와 HF(태그)를 고정한다
+    if a.tag:
+        tags = sh("git", "tag", "--list", a.tag, cwd=gh).stdout.split()
+        if a.tag not in tags:
+            sh("git", "tag", "-a", a.tag, "-m", f"Qnexa-Eval {a.version}", cwd=gh)
+        sh("git", "push", "origin", a.tag, cwd=gh, check=False)
+        if subprocess.run(["gh", "release", "view", a.tag, "-R", a.gh_repo], capture_output=True).returncode != 0:
+            cmd = ["gh", "release", "create", a.tag, "-R", a.gh_repo, "--title", f"Qnexa-Eval {a.version}", "--verify-tag"]
+            cmd += ["--notes-file", a.release_notes] if a.release_notes else ["--notes", a.note or f"Qnexa-Eval {a.version}"]
+            out = sh(*cmd, check=False)
+            print(out.stdout[-1000:], out.stderr[-1000:])
+        if a.tag not in [t.name for t in api.list_repo_refs(a.hf_repo).tags]:
+            api.create_tag(a.hf_repo, tag=a.tag, tag_message=f"Qnexa-Eval {a.version}")
+        print("tag:", a.tag)
 
 
 if __name__ == "__main__":
