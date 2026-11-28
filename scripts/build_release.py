@@ -78,7 +78,7 @@ def copy_adapter(src, dst, base_id):
 def auto_checks(rel_root):
     res = {"forbidden_paths": [], "forbidden_ext_in_github": [], "large_files_in_github": [], "secrets": [], "aihub_raw_outside_sample": []}
     for p in rel_root.rglob("*"):
-        if not p.is_file():
+        if not p.is_file() or ".git" in p.relative_to(rel_root).parts:
             continue
         rp = p.relative_to(rel_root).as_posix()
         if FORBIDDEN_PATH.search(rp):
@@ -101,7 +101,7 @@ def auto_checks(rel_root):
     env_tok = os.environ.get("HF_TOKEN", "")
     if env_tok:
         for p in rel_root.rglob("*"):
-            if p.is_file() and p.stat().st_size < 20_000_000:
+            if p.is_file() and ".git" not in p.relative_to(rel_root).parts and p.stat().st_size < 20_000_000:
                 try:
                     if env_tok in p.read_text(encoding="utf-8", errors="ignore"):
                         res["secrets"].append(p.relative_to(rel_root).as_posix() + ": HF_TOKEN 값")
@@ -151,7 +151,7 @@ def main():
     checks = auto_checks(rel)
     files = []
     for p in sorted(rel.rglob("*")):
-        if p.is_file() and p.name != "MANIFEST.md":
+        if p.is_file() and p.name != "MANIFEST.md" and ".git" not in p.relative_to(rel).parts:
             files.append((p.relative_to(rel).as_posix(), p.stat().st_size, sha256(p)))
     L = [f"# MANIFEST — Qnexa-Eval 공개 패키지", "", f"생성: {datetime.datetime.now().isoformat(timespec='seconds')} · `scripts/build_release.py`", "",
          "## 무엇을 어디에", "", "| 대상 | 올릴 곳 | 내용 |", "|---|---|---|",

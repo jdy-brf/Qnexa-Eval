@@ -29,3 +29,6 @@ envs/
 # 인증 정보
 .env
 *.key
+# 예외: 과제 지시에 따른 AI-Hub 학습데이터 샘플(examples/aihub_sample/)은 리포에 넣는다(D-11)
+!examples/aihub_sample/**/
+!examples/aihub_sample/**
